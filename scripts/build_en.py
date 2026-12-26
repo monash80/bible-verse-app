@@ -6,6 +6,8 @@ import json,re,sys,os,time,urllib.request,urllib.parse
 repo=sys.argv[1] if len(sys.argv)>1 else '.'
 KEY=os.environ.get('ESV_API_KEY') or sys.exit('Add the ESV_API_KEY repository secret first.')
 s=open(f'{repo}/index.html').read()
+# drop the link added by an earlier run
+s=s.replace('<p class="sub"><a href="en/">English (ESV)</a></p>','')
 D=json.loads(re.search(r'const D=(\{.*?\});\n',s,re.S)[1])
 BOOKS={'에베소서':'Ephesians','스가랴':'Zechariah','갈라디아서':'Galatians','마가복음':'Mark','마태복음':'Matthew','여호수아':'Joshua','빌립보서':'Philippians','디모데후서':'2 Timothy','베드로후서':'2 Peter','이사야':'Isaiah','역대상':'1 Chronicles','로마서':'Romans','고린도후서':'2 Corinthians','요한계시록':'Revelation','디도서':'Titus','고린도전서':'1 Corinthians','히브리서':'Hebrews','요한복음':'John','창세기':'Genesis','요한일서':'1 John','야고보서':'James','잠언':'Proverbs','사도행전':'Acts'}
 TITLES=['Why a Whole Disciple?','The Way to Wholeness: The Cross','Scripture: Food for the Soul','Prayer: Breath of the Soul','What Is the Bible?','Who Is God?','What the Bible Says About Humanity','Jesus Christ, the Only Saviour','Salvation, the Greatest Gift','God the Holy Spirit','Understanding the Last Things','Sincere Toward People, Wholehearted Toward God','The Sent Disciple','Whole Thinking: Worldview','Whole Emotions','Whole Relationships','Whole Conduct 1: Speech','Whole Conduct 2: Money and Possessions','Whole Worship','The Whole Family 1','The Whole Family 2','Whole Work and Workplace','Whole Mission','The Only Way to Carry the Cross: Self-Denial']
