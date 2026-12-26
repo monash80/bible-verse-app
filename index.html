@@ -101,7 +101,7 @@ function speak(v){try{speechSynthesis.cancel();const u=new SpeechSynthesisUttera
 function home(){
   const w=curWeek(), wk=D.weeks[w], vs=D.verses.filter(v=>v.wk===w);
   const n=D.verses.filter(v=>learned(v.n)).length, d=D.verses.filter(due).length;
-  return `<h1>제자훈련 성경암송</h1>
+  return `<h1>제자훈련 성경암송</h1><p class="sub"><a href="en/">English (ESV)</a></p>
   <div class="box"><div class="row"><button class="fit" data-a="wk" data-v="-1" aria-label="이전 주" ${w?'':'disabled'}>‹</button>
   <div style="text-align:center"><div class="sub">이번 주 · ${weekLabel(w)}</div><div class="big">${esc(wk.t)}</div><div class="sub">${D.courses[wk.c-1]}</div></div>
   <button class="fit" data-a="wk" data-v="1" aria-label="다음 주" ${w<23?'':'disabled'}>›</button></div>

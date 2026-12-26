@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Discipleship Memory Verses</title>
+<meta name="claude:search" content="An English Bible memory flashcard app for a 24-week discipleship course with 48 ESV verses.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Memory Verses">
+<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap">
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#2a2620;--sub:#766d60;--line:#e2d9c8;--accent:#7a3b2e;--on:#fff;--ok:#2f6b4a;--no:#a5492f;--serif:"Noto Serif KR",serif;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#16140f;--card:#211e18;--ink:#eee8dc;--sub:#a49b8c;--line:#38332a;--accent:#e0a48f;--on:#24110c;--ok:#8fd0aa;--no:#f09c84}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:34rem;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom))}
+h1{font:700 1.35rem var(--serif);margin:4px 0 14px}
+h2{font-size:.95rem;margin:22px 0 8px;color:var(--sub)}
+button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.row>.fit{flex:0 0 auto}
+.sub{color:var(--sub);font-size:.85rem}
+.big{font:700 1.5rem var(--serif)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{font-size:.85rem;border-radius:99px;padding:6px 10px}
+[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;color:var(--sub)}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+.scene{perspective:1200px;margin:10px 0 12px}
+.flip{display:grid;position:relative;transform-style:preserve-3d;transition:transform .45s;min-height:46vh;cursor:pointer}
+.flip.on{transform:rotateY(180deg)}
+.face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+.face.back{transform:rotateY(180deg)}
+.verse{font:400 1.2rem/1.9 var(--serif);margin:0}
+.gap{border:0;border-bottom:2px solid var(--accent);background:none;border-radius:0;min-height:0;padding:0 2px;font:inherit;color:transparent;user-select:none}
+.gap.show{color:var(--accent);border-bottom-color:transparent}
+textarea{width:100%;min-height:8rem;font:1.1rem/1.8 var(--serif);color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.miss{color:var(--no);text-decoration:underline wavy}
+.hit{color:var(--ok)}
+.item{display:block;width:100%;text-align:left;margin-bottom:8px}
+.item b{color:var(--accent)}
+.item span{display:block;font-family:var(--serif);font-size:.95rem}
+@media(prefers-reduced-motion:reduce){.flip{transition:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const D={"courses":["Foundations of a Whole Disciple","Doctrine of a Whole Disciple","Life of a Whole Disciple"],"weeks":[{"c":1,"w":1,"t":"Why a Whole Disciple?"},{"c":1,"w":2,"t":"The Way to Wholeness: The Cross"},{"c":1,"w":3,"t":"Scripture: Food for the Soul"},{"c":1,"w":4,"t":"Prayer: Breath of the Soul"},{"c":2,"w":1,"t":"What Is the Bible?"},{"c":2,"w":2,"t":"Who Is God?"},{"c":2,"w":3,"t":"What the Bible Says About Humanity"},{"c":2,"w":4,"t":"Jesus Christ, the Only Saviour"},{"c":2,"w":5,"t":"Salvation, the Greatest Gift"},{"c":2,"w":6,"t":"God the Holy Spirit"},{"c":2,"w":7,"t":"Understanding the Last Things"},{"c":2,"w":8,"t":"Sincere Toward People, Wholehearted Toward God"},{"c":3,"w":1,"t":"The Sent Disciple"},{"c":3,"w":2,"t":"Whole Thinking: Worldview"},{"c":3,"w":3,"t":"Whole Emotions"},{"c":3,"w":4,"t":"Whole Relationships"},{"c":3,"w":5,"t":"Whole Conduct 1: Speech"},{"c":3,"w":6,"t":"Whole Conduct 2: Money and Possessions"},{"c":3,"w":7,"t":"Whole Worship"},{"c":3,"w":8,"t":"The Whole Family 1"},{"c":3,"w":9,"t":"The Whole Family 2"},{"c":3,"w":10,"t":"Whole Work and Workplace"},{"c":3,"w":11,"t":"Whole Mission"},{"c":3,"w":12,"t":"The Only Way to Carry the Cross: Self-Denial"}],"verses":[{"n":1,"b":"Ephesians","r":"4:13","x":"until we all attain to the unity of the faith and of the knowledge of the Son of God, to mature manhood, to the measure of the stature of the fullness of Christ,","wk":0},{"n":2,"b":"Zechariah","r":"4:6b","x":"Not by might, nor by power, but by my Spirit, says the LORD of hosts.","wk":0},{"n":3,"b":"Galatians","r":"6:14","x":"But far be it from me to boast except in the cross of our Lord Jesus Christ, by which the world has been crucified to me, and I to the world.","wk":1},{"n":4,"b":"Mark","r":"10:45","x":"For even the Son of Man came not to be served but to serve, and to give his life as a ransom for many.”","wk":1},{"n":5,"b":"Matthew","r":"4:4","x":"But he answered, “It is written, “‘Man shall not live by bread alone, but by every word that comes from the mouth of God.’”","wk":2},{"n":6,"b":"Joshua","r":"1:8","x":"This Book of the Law shall not depart from your mouth, but you shall meditate on it day and night, so that you may be careful to do according to all that is written in it. For then you will make your way prosperous, and then you will have good success.","wk":2},{"n":7,"b":"Matthew","r":"6:33","x":"But seek first the kingdom of God and his righteousness, and all these things will be added to you.","wk":3},{"n":8,"b":"Philippians","r":"4:6-7","x":"do not be anxious about anything, but in everything by prayer and supplication with thanksgiving let your requests be made known to God. And the peace of God, which surpasses all understanding, will guard your hearts and your minds in Christ Jesus.","wk":3},{"n":9,"b":"2 Timothy","r":"3:16","x":"All Scripture is breathed out by God and profitable for teaching, for reproof, for correction, and for training in righteousness,","wk":4},{"n":10,"b":"2 Peter","r":"1:21","x":"For no prophecy was ever produced by the will of man, but men spoke from God as they were carried along by the Holy Spirit.","wk":4},{"n":11,"b":"Isaiah","r":"43:1","x":"But now thus says the LORD, he who created you, O Jacob, he who formed you, O Israel: “Fear not, for I have redeemed you; I have called you by name, you are mine.","wk":5},{"n":12,"b":"1 Chronicles","r":"29:11","x":"Yours, O LORD, is the greatness and the power and the glory and the victory and the majesty, for all that is in the heavens and in the earth is yours. Yours is the kingdom, O LORD, and you are exalted as head above all.","wk":5},{"n":13,"b":"Romans","r":"3:23","x":"for all have sinned and fall short of the glory of God,","wk":6},{"n":14,"b":"2 Corinthians","r":"5:17","x":"Therefore, if anyone is in Christ, he is a new creation. The old has passed away; behold, the new has come.","wk":6},{"n":15,"b":"Romans","r":"4:25","x":"who was delivered up for our trespasses and raised for our justification.","wk":7},{"n":16,"b":"Revelation","r":"3:20","x":"Behold, I stand at the door and knock. If anyone hears my voice and opens the door, I will come in to him and eat with him, and he with me.","wk":7},{"n":17,"b":"Ephesians","r":"2:8-9","x":"For by grace you have been saved through faith. And this is not your own doing; it is the gift of God, not a result of works, so that no one may boast.","wk":8},{"n":18,"b":"Titus","r":"3:5","x":"he saved us, not because of works done by us in righteousness, but according to his own mercy, by the washing of regeneration and renewal of the Holy Spirit,","wk":8},{"n":19,"b":"1 Corinthians","r":"3:16","x":"Do you not know that you are God’s temple and that God’s Spirit dwells in you?","wk":9},{"n":20,"b":"Galatians","r":"5:22-23","x":"But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faithfulness, gentleness, self-control; against such things there is no law.","wk":9},{"n":21,"b":"Matthew","r":"24:14","x":"And this gospel of the kingdom will be proclaimed throughout the whole world as a testimony to all nations, and then the end will come.","wk":10},{"n":22,"b":"Hebrews","r":"2:18","x":"For because he himself has suffered when tempted, he is able to help those who are being tempted.","wk":10},{"n":23,"b":"Romans","r":"5:8","x":"but God shows his love for us in that while we were still sinners, Christ died for us.","wk":11},{"n":24,"b":"John","r":"13:34-35","x":"A new commandment I give to you, that you love one another: just as I have loved you, you also are to love one another. By this all people will know that you are my disciples, if you have love for one another.”","wk":11},{"n":25,"b":"Matthew","r":"4:19","x":"And he said to them, “Follow me, and I will make you fishers of men.”","wk":12},{"n":26,"b":"John","r":"20:21","x":"Jesus said to them again, “Peace be with you. As the Father has sent me, even so I am sending you.”","wk":12},{"n":27,"b":"Romans","r":"11:36","x":"For from him and through him and to him are all things. To him be glory forever. Amen.","wk":13},{"n":28,"b":"Ephesians","r":"4:22-24","x":"to put off your old self, which belongs to your former manner of life and is corrupt through deceitful desires, and to be renewed in the spirit of your minds, and to put on the new self, created after the likeness of God in true righteousness and holiness.","wk":13},{"n":29,"b":"Genesis","r":"50:20","x":"As for you, you meant evil against me, but God meant it for good, to bring it about that many people should be kept alive, as they are today.","wk":14},{"n":30,"b":"Ephesians","r":"4:32","x":"Be kind to one another, tenderhearted, forgiving one another, as God in Christ forgave you.","wk":14},{"n":31,"b":"1 John","r":"3:18","x":"Little children, let us not love in word or talk but in deed and in truth.","wk":15},{"n":32,"b":"James","r":"2:17","x":"So also faith by itself, if it does not have works, is dead.","wk":15},{"n":33,"b":"Proverbs","r":"4:23","x":"Keep your heart with all vigilance, for from it flow the springs of life.","wk":16},{"n":34,"b":"Ephesians","r":"4:29","x":"Let no corrupting talk come out of your mouths, but only such as is good for building up, as fits the occasion, that it may give grace to those who hear.","wk":16},{"n":35,"b":"Matthew","r":"6:24","x":"“No one can serve two masters, for either he will hate the one and love the other, or he will be devoted to the one and despise the other. You cannot serve God and money.","wk":17},{"n":36,"b":"Philippians","r":"4:11","x":"Not that I am speaking of being in need, for I have learned, in whatever situation I am, to be content.","wk":17},{"n":37,"b":"John","r":"4:24","x":"God is spirit, and those who worship him must worship in spirit and truth.”","wk":18},{"n":38,"b":"Romans","r":"12:1","x":"I appeal to you therefore, brothers, by the mercies of God, to present your bodies as a living sacrifice, holy and acceptable to God, which is your spiritual worship.","wk":18},{"n":39,"b":"Genesis","r":"2:18","x":"Then the LORD God said, “It is not good that the man should be alone; I will make him a helper fit for him.”","wk":19},{"n":40,"b":"Ephesians","r":"5:21","x":"submitting to one another out of reverence for Christ.","wk":19},{"n":41,"b":"Hebrews","r":"11:6","x":"And without faith it is impossible to please him, for whoever would draw near to God must believe that he exists and that he rewards those who seek him.","wk":20},{"n":42,"b":"Hebrews","r":"12:2","x":"looking to Jesus, the founder and perfecter of our faith, who for the joy that was set before him endured the cross, despising the shame, and is seated at the right hand of the throne of God.","wk":20},{"n":43,"b":"Genesis","r":"1:28","x":"And God blessed them. And God said to them, “Be fruitful and multiply and fill the earth and subdue it, and have dominion over the fish of the sea and over the birds of the heavens and over every living thing that moves on the earth.”","wk":21},{"n":44,"b":"Matthew","r":"5:16","x":"In the same way, let your light shine before others, so that they may see your good works and give glory to your Father who is in heaven.","wk":21},{"n":45,"b":"Acts","r":"1:8","x":"But you will receive power when the Holy Spirit has come upon you, and you will be my witnesses in Jerusalem and in all Judea and Samaria, and to the end of the earth.”","wk":22},{"n":46,"b":"2 Timothy","r":"4:2","x":"preach the word; be ready in season and out of season; reprove, rebuke, and exhort, with complete patience and teaching.","wk":22},{"n":47,"b":"Romans","r":"13:8","x":"Owe no one anything, except to love each other, for the one who loves another has fulfilled the law.","wk":23},{"n":48,"b":"Matthew","r":"10:28","x":"And do not fear those who kill the body but cannot kill the soul. Rather fear him who can destroy both soul and body in hell.","wk":23}]};
+const KEY='kcpc-verse-en-v1', DAY=864e5, GAPS=[0,1,2,4,8,16,32];
+const app=document.getElementById('app'), nav=document.getElementById('nav');
+let S={week:0,set:today(),card:{},mode:'ref',scope:'week'};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+let view='home', deck=[], pos=0, flipped=false, typed=null, done=0, again=new Set();
+
+function today(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// The chosen week moves forward by one every 7 days.
+function curWeek(){return Math.max(0,Math.min(23,S.week+Math.floor((today()-S.set)/7)))}
+const st=n=>S.card[n]||{box:0,due:0};
+const learned=n=>st(n).box>=3;
+const due=v=>st(v.n).box>0&&st(v.n).due<=today();
+const weekLabel=i=>{const w=D.weeks[i];return `Course ${w.c} · Week ${w.w}`};
+const SCOPES={week:['This week',v=>v.wk===curWeek()],sofar:['So far',v=>v.wk<=curWeek()],due:['Due',due],c0:['1. Foundations',v=>D.weeks[v.wk].c===1],c1:['2. Doctrine',v=>D.weeks[v.wk].c===2],c2:['3. Life',v=>D.weeks[v.wk].c===3],all:['All 48',()=>true]};
+const MODES={ref:'Ref → Verse',text:'Verse → Ref',first:'First letters',blank:'Blanks',type:'Type it'};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ref=v=>`${v.b} ${v.r}`;
+
+function start(list,shuffle){
+  deck=list.map(v=>v.n-1);
+  if(shuffle)for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+  pos=0;done=0;again=new Set();reset();view='study';render();
+}
+const startScope=k=>{S.scope=k;save();start(D.verses.filter(SCOPES[k][1]))};
+function reset(){flipped=false;typed=null;try{speechSynthesis.cancel()}catch(e){}}
+function go(d){pos=Math.max(0,Math.min(deck.length-1,pos+d));reset();render()}
+function grade(ok){
+  const v=D.verses[deck[pos]], c=st(v.n);
+  // A card missed earlier in this round goes back to box 1, not up.
+  const box=ok?(again.has(v.n)?1:Math.min(6,c.box+1)):1;
+  S.card[v.n]={box,due:today()+(ok?GAPS[box]:0)};save();
+  if(ok)done++;else{again.add(v.n);deck.push(deck[pos])}
+  pos++;reset();render();
+}
+function speak(v){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(`${v.b} ${v.r.replace(':',' verse ').replace('-',' to ').replace('b','')}. ${v.x}`);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+
+function home(){
+  const w=curWeek(), wk=D.weeks[w], vs=D.verses.filter(v=>v.wk===w);
+  const n=D.verses.filter(v=>learned(v.n)).length, d=D.verses.filter(due).length;
+  return `<h1>Discipleship Memory Verses</h1><p class="sub"><a href="../">한국어</a></p>
+  <div class="box"><div class="row"><button class="fit" data-a="wk" data-v="-1" aria-label="Previous week" ${w?'':'disabled'}>‹</button>
+  <div style="text-align:center"><div class="sub">This week · ${weekLabel(w)}</div><div class="big">${esc(wk.t)}</div><div class="sub">${D.courses[wk.c-1]}</div></div>
+  <button class="fit" data-a="wk" data-v="1" aria-label="Next week" ${w<23?'':'disabled'}>›</button></div>
+  <p style="text-align:center">${vs.map(ref).join(' · ')}</p>
+  <div class="row"><button class="pri" data-a="scope" data-v="week">Start this week</button></div>
+  <p class="sub" style="margin:8px 0 0">Set your week with ‹ ›. Every 7 days it moves to the next week.</p></div>
+  <div class="box"><div class="row"><span>Memorised</span><b class="fit">${n} / 48</b></div><div class="bar"><i style="width:${n/48*100}%"></i></div>
+  <div class="row"><button data-a="scope" data-v="due" ${d?'':'disabled'}>Due ${d}</button><button data-a="scope" data-v="sofar">Review so far</button></div></div>
+  <h2>By course</h2><div class="chips">${['c0','c1','c2','all'].map(k=>`<button data-a="scope" data-v="${k}">${SCOPES[k][0]}</button>`).join('')}</div>`+installHint();
+}
+function installHint(){
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return '';
+  return `<h2>Add to Home Screen</h2><div class="box sub">iPhone: in Safari, Share → Add to Home Screen<br>Android: in Chrome, ⋮ → Add to Home screen or Install app<br>Opened in KakaoTalk? Switch to Safari or Chrome first.</div>`;
+}
+function hide(v){
+  const words=v.x.split(' ');
+  if(S.mode==='first')return words.map(x=>esc(x.replace(/(?<=[A-Za-z’'])[A-Za-z]/g,'_'))).join(' ');
+  // Every third word is blanked, offset by verse number.
+  return words.map((x,i)=>(i+v.n)%3===0?`<button class="gap" data-a="gap" aria-label="Show word">${esc(x)}</button>`:esc(x)).join(' ');
+}
+// Longest common subsequence, so one missed word does not mark the rest wrong.
+function check(answer,input){
+  const norm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const a=answer.split(' '), b=input.split(/\s+/).map(norm).filter(Boolean);
+  const L=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)L[i][j]=norm(a[i])===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];for(let i=0,j=0;i<a.length;){
+    if(j<b.length&&norm(a[i])===b[j]){out.push(`<span class="hit">${esc(a[i])}</span>`);i++;j++}
+    else if(j<b.length&&L[i][j+1]>L[i+1][j])j++;
+    else{out.push(`<span class="miss">${esc(a[i])}</span>`);i++}}
+  return {html:out.join(' '),score:Math.round(L[0][0]/a.length*100)};
+}
+function study(){
+  const chips=`<div class="chips">${Object.entries(MODES).map(([k,l])=>`<button data-a="mode" data-v="${k}" aria-pressed="${S.mode===k}">${l}</button>`).join('')}</div>`;
+  if(!deck.length)start0();
+  if(pos>=deck.length)return `<div class="box" style="text-align:center;margin-top:20vh"><div class="big">Well done 🙌</div><p>Verses recited: ${done}</p><div class="row"><button data-a="redo">Again</button><button class="pri" data-a="tab" data-v="home">Home</button></div></div>`;
+  const v=D.verses[deck[pos]], w=D.weeks[v.wk];
+  const head=`<div class="row sub"><span>${weekLabel(v.wk)} · ${esc(w.t)}</span><span class="fit">${pos+1} / ${deck.length}</span></div>`;
+  const full=`<p class="verse">${esc(v.x)}</p><b>${ref(v)}</b>`;
+  let body;
+  if(S.mode==='type'){
+    const r=typed===null?null:check(v.x,typed);
+    body=`<div class="box" style="margin-top:10px"><div class="big">${ref(v)}</div></div>`+(r?`<div class="box"><b>${r.score}% match</b><p class="verse">${r.html}</p></div><div class="row"><button data-a="retype">Try again</button></div>`:`<textarea id="in" aria-label="Type the verse" placeholder="Write the verse"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-a="check">Check</button></div>`);
+  }else{
+    const front=S.mode==='ref'?`<div class="big">${ref(v)}</div>`:S.mode==='text'?`<p class="verse">${esc(v.x)}</p>`:`<p class="verse">${hide(v)}</p><b>${ref(v)}</b>`;
+    body=`<div class="scene"><div class="flip${flipped?' on':''}" data-a="flip"><div class="face" ${flipped?'inert':''}>${front}<span class="sub">Tap the card to flip</span></div><div class="face back" ${flipped?'':'inert'}>${full}</div></div></div><div class="row" style="margin-bottom:8px"><button data-a="flip">Flip</button><button data-a="say">🔊 Listen</button></div>`;
+  }
+  return chips+head+body+`<div class="row" style="margin-top:8px"><button class="fit" data-a="go" data-v="-1" aria-label="Previous card" ${pos?'':'disabled'}>‹</button><button data-a="grade" data-v="0" style="color:var(--no)">Again later</button><button data-a="grade" data-v="1" class="pri">Got it</button><button class="fit" data-a="go" data-v="1" aria-label="Next card" ${pos<deck.length-1?'':'disabled'}>›</button></div><div class="row" style="margin-top:8px"><button data-a="shuffle">Shuffle</button></div>`;
+}
+function start0(){const l=D.verses.filter(SCOPES[S.scope][1]);deck=(l.length?l:D.verses.filter(SCOPES.week[1])).map(v=>v.n-1);pos=0}
+function list(){
+  let h='<h1>All verses</h1>', c=0;
+  D.weeks.forEach((w,i)=>{
+    if(w.c!==c){c=w.c;h+=`<h2>${c}. ${D.courses[c-1]}</h2>`}
+    h+=`<div class="sub" style="margin:10px 0 4px">Week ${w.w}: ${esc(w.t)}${i===curWeek()?' · This week':''}</div>`;
+    D.verses.filter(v=>v.wk===i).forEach(v=>h+=`<button class="item" data-a="one" data-v="${v.n}"><b>${learned(v.n)?'✓ ':''}${ref(v)}</b><span>${esc(v.x)}</span></button>`);
+  });
+  return h+'<div class="row" style="margin-top:20px"><button data-a="wipe">Clear my progress</button></div>';
+}
+let wipeArmed=false;
+function render(){
+  app.innerHTML={home,study,list}[view]()+'<p class="sub">Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. <a href="https://www.esv.org">www.esv.org</a></p>';
+  nav.innerHTML=[['home','Home'],['study','Cards'],['list','List']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${view===k?'aria-current="page"':''}>${l}</button>`).join('');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;
+  const a=t.dataset.a, x=t.dataset.v;
+  if(a==='tab'){view=x;reset();render();scrollTo(0,0)}
+  else if(a==='wk'){S.week=curWeek()+ +x;S.set=today();save();render()}
+  else if(a==='scope'){startScope(x);scrollTo(0,0)}
+  else if(a==='mode'){S.mode=x;save();reset();render()}
+  else if(a==='flip'){flipped=!flipped;const f=document.querySelector('.flip');f.classList.toggle('on',flipped);[...f.children].forEach((c,i)=>c.inert=i===(flipped?0:1))}
+  else if(a==='gap'){e.stopPropagation();t.classList.toggle('show')}
+  else if(a==='say')speak(D.verses[deck[pos]]);
+  else if(a==='check'){typed=document.getElementById('in').value;render()}
+  else if(a==='retype'){typed=null;render()}
+  else if(a==='grade')grade(x==='1');
+  else if(a==='go')go(+x);
+  else if(a==='shuffle')start(deck.slice(pos).filter((n,i,s)=>s.indexOf(n)===i).map(i=>D.verses[i]),true);
+  else if(a==='redo')start([...new Set(deck)].map(i=>D.verses[i]));
+  else if(a==='one'){const n=+x;start(D.verses.filter(v=>v.wk===D.verses[n-1].wk));pos=deck.indexOf(n-1);render();scrollTo(0,0)}
+  else if(a==='wipe'){if(wipeArmed){S.card={};save();wipeArmed=false;render()}else{wipeArmed=true;t.textContent='Tap again to erase everything'}}
+});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
+</script>
+</body>
+</html>
