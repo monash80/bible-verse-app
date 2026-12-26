@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>제자훈련 성경암송</title>
+<meta name="claude:search" content="A Korean Bible verse memorisation flashcard app for a 24-week discipleship course with 48 verses. Flip cards, hide words, type from memory and review on a spaced schedule. Warm paper-like phone layout with progress tracking.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="성경암송">
+<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap">
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#2a2620;--sub:#766d60;--line:#e2d9c8;--accent:#7a3b2e;--on:#fff;--ok:#2f6b4a;--no:#a5492f;--serif:"Noto Serif KR",serif;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#16140f;--card:#211e18;--ink:#eee8dc;--sub:#a49b8c;--line:#38332a;--accent:#e0a48f;--on:#24110c;--ok:#8fd0aa;--no:#f09c84}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:34rem;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom))}
+h1{font:700 1.35rem var(--serif);margin:4px 0 14px}
+h2{font-size:.95rem;margin:22px 0 8px;color:var(--sub)}
+button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.row>.fit{flex:0 0 auto}
+.sub{color:var(--sub);font-size:.85rem}
+.big{font:700 1.5rem var(--serif)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{font-size:.85rem;border-radius:99px;padding:6px 10px}
+[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;color:var(--sub)}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+.scene{perspective:1200px;margin:10px 0 12px}
+.flip{display:grid;position:relative;transform-style:preserve-3d;transition:transform .45s;min-height:46vh;cursor:pointer}
+.flip.on{transform:rotateY(180deg)}
+.face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+.face.back{transform:rotateY(180deg)}
+.verse{font:400 1.2rem/1.9 var(--serif);margin:0}
+.gap{border:0;border-bottom:2px solid var(--accent);background:none;border-radius:0;min-height:0;padding:0 2px;font:inherit;color:transparent;user-select:none}
+.gap.show{color:var(--accent);border-bottom-color:transparent}
+textarea{width:100%;min-height:8rem;font:1.1rem/1.8 var(--serif);color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.miss{color:var(--no);text-decoration:underline wavy}
+.hit{color:var(--ok)}
+.item{display:block;width:100%;text-align:left;margin-bottom:8px}
+.item b{color:var(--accent)}
+.item span{display:block;font-family:var(--serif);font-size:.95rem}
+@media(prefers-reduced-motion:reduce){.flip{transition:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const D={"courses":["온전한 제자의 기초","온전한 제자의 교리","온전한 제자의 삶"],"weeks":[{"c":1,"w":1,"t":"왜 온전한 제자인가"},{"c":1,"w":2,"t":"온전함에 이르는 길, 십자가"},{"c":1,"w":3,"t":"성경은 영혼의 양식"},{"c":1,"w":4,"t":"기도는 영혼의 호흡"},{"c":2,"w":1,"t":"성경이란 무엇인가"},{"c":2,"w":2,"t":"하나님은 누구신가"},{"c":2,"w":3,"t":"성경이 말하는 인간 이해"},{"c":2,"w":4,"t":"유일한 구원자 예수 그리스도"},{"c":2,"w":5,"t":"가장 위대한 선물, 구원"},{"c":2,"w":6,"t":"성령 하나님"},{"c":2,"w":7,"t":"종말론 이해"},{"c":2,"w":8,"t":"사람에게는 진심으로, 하나님께는 전심으로"},{"c":3,"w":1,"t":"보냄 받은 제자"},{"c":3,"w":2,"t":"제자의 온전한 생각: 세계관"},{"c":3,"w":3,"t":"제자의 온전한 감정"},{"c":3,"w":4,"t":"제자의 온전한 관계"},{"c":3,"w":5,"t":"제자의 온전한 행실 1:언어생활"},{"c":3,"w":6,"t":"제자의 온전한 행실 2:돈과재물"},{"c":3,"w":7,"t":"제자의 온전한 예배"},{"c":3,"w":8,"t":"제자의 온전한 가정 1"},{"c":3,"w":9,"t":"제자의 온전한 가정 2"},{"c":3,"w":10,"t":"제자의 온전한 일과 일터"},{"c":3,"w":11,"t":"제자의 온전한 선교"},{"c":3,"w":12,"t":"십자가를 지는 유일한 길, 자기부인"}],"verses":[{"n":1,"b":"에베소서","r":"4:13","x":"우리가 다 하나님의 아들을 믿는 것과 아는 일에 하나가 되어 온전한 사람을 이루어 그리스도의 장성한 분량이 충만한 데까지 이르리니","wk":0},{"n":2,"b":"스가랴","r":"4:6b","x":"만군의 여호와께서 말씀하시되 이는 힘으로 되지 아니하며 능력으로 되지 아니하고 오직 나의 영으로 되느니라","wk":0},{"n":3,"b":"갈라디아서","r":"6:14","x":"그러나 내게는 우리 주 예수 그리스도의 십자가 외에 결코 자랑할 것이 없으니 그리스도로 말미암아 세상이 나를 대하여 십자가에 못 박히고 내가 또한 세상을 대하여 그러하니라","wk":1},{"n":4,"b":"마가복음","r":"10:45","x":"인자가 온 것은 섬김을 받으려 함이 아니라 도리어 섬기려 하고 자기 목숨을 많은 사람의 대속물로 주려 함이니라","wk":1},{"n":5,"b":"마태복음","r":"4:4","x":"예수께서 대답하여 이르시되 기록되었으되 사람이 떡으로만 살 것이 아니요 하나님의 입으로부터 나오는 모든 말씀으로 살 것이라 하였느니라 하시니","wk":2},{"n":6,"b":"여호수아","r":"1:8","x":"이 율법책을 네 입에서 떠나지 말게 하며 주야로 그것을 묵상하여 그 안에 기록된 대로 다 지켜 행하라 그리하면 네 길이 평탄하게 될 것이며 네가 형통하리라","wk":2},{"n":7,"b":"마태복음","r":"6:33","x":"그런즉 너희는 먼저 그의 나라와 그의 의를 구하라 그리하면 이 모든 것을 너희에게 더하시리라","wk":3},{"n":8,"b":"빌립보서","r":"4:6-7","x":"아무 것도 염려하지 말고 다만 모든 일에 기도와 간구로, 너희 구할 것을 감사함으로 하나님께 아뢰라 그리하면 모든 지각에 뛰어난 하나님의 평강이 그리스도 예수 안에서 너희 마음과 생각을 지키시리라","wk":3},{"n":9,"b":"디모데후서","r":"3:16","x":"모든 성경은 하나님의 감동으로 된 것으로 교훈과 책망과 바르게 함과 의로 교육하기에 유익하니","wk":4},{"n":10,"b":"베드로후서","r":"1:21","x":"예언은 언제든지 사람의 뜻으로 낸 것이 아니요 오직 성령의 감동하심을 받은 사람들이 하나님께 받아 말한 것임이라","wk":4},{"n":11,"b":"이사야","r":"43:1","x":"야곱아 너를 창조하신 여호와께서 지금 말씀하시느니라 이스라엘아 너를 지으신 이가 말씀하시느니라 너는 두려워하지 말라 내가 너를 구속하였고 내가 너를 지명하여 불렀나니 너는 내 것이라","wk":5},{"n":12,"b":"역대상","r":"29:11","x":"여호와여 위대하심과 권능과 영광과 승리와 위엄이 다 주께 속하였사오니 천지에 있는 것이 다 주의 것이로소이다 여호와여 주권도 주께 속하였사오니 주는 높으사 만물의 머리이심이니이다","wk":5},{"n":13,"b":"로마서","r":"3:23","x":"모든 사람이 죄를 범하였으매 하나님의 영광에 이르지 못하더니","wk":6},{"n":14,"b":"고린도후서","r":"5:17","x":"그런즉 누구든지 그리스도 안에 있으면 새로운 피조물이라 이전 것은 지나갔으니 보라 새 것이 되었도다","wk":6},{"n":15,"b":"로마서","r":"4:25","x":"예수는 우리가 범죄한 것 때문에 내줌이 되고 또한 우리를 의롭다 하시기 위하여 살아나셨느니라","wk":7},{"n":16,"b":"요한계시록","r":"3:20","x":"볼지어다 내가 문 밖에 서서 두드리노니 누구든지 내 음성을 듣고 문을 열면 내가 그에게로 들어가 그와 더불어 먹고 그는 나와 더불어 먹으리라","wk":7},{"n":17,"b":"에베소서","r":"2:8-9","x":"너희는 그 은혜에 의하여 믿음으로 말미암아 구원을 받았으니 이것은 너희에게서 난 것이 아니요 하나님의 선물이라 행위에서 난 것이 아니니 이는 누구든지 자랑하지 못하게 함이라","wk":8},{"n":18,"b":"디도서","r":"3:5","x":"우리를 구원하시되 우리가 행한 바 의로운 행위로 말미암지 아니하고 오직 그의 긍휼하심을 따라 중생의 씻음과 성령의 새롭게 하심으로 하셨나니","wk":8},{"n":19,"b":"고린도전서","r":"3:16","x":"너희는 너희가 하나님의 성전인 것과 하나님의 성령이 너희 안에 계시는 것을 알지 못하느냐","wk":9},{"n":20,"b":"갈라디아서","r":"5:22-23","x":"오직 성령의 열매는 사랑과 희락과 화평과 오래 참음과 자비와 양선과 충성과 온유와 절제니 이같은 것을 금지할 법이 없느니라","wk":9},{"n":21,"b":"마태복음","r":"24:14","x":"이 천국 복음이 모든 민족에게 증언되기 위하여 온 세상에 전파되리니 그제야 끝이 오리라","wk":10},{"n":22,"b":"히브리서","r":"2:18","x":"그가 시험을 받아 고난을 당하셨은즉 시험 받는 자들을 능히 도우실 수 있느니라","wk":10},{"n":23,"b":"로마서","r":"5:8","x":"우리가 아직 죄인 되었을 때에 그리스도께서 우리를 위하여 죽으심으로 하나님께서 우리에 대한 자기의 사랑을 확증하셨느니라","wk":11},{"n":24,"b":"요한복음","r":"13:34-35","x":"새 계명을 너희에게 주노니 서로 사랑하라 내가 너희를 사랑한 것 같이 너희도 서로 사랑하라 너희가 서로 사랑하면 이로써 모든 사람이 너희가 내 제자인 줄 알리라","wk":11},{"n":25,"b":"마태복음","r":"4:19","x":"말씀하시되 나를 따라오라 내가 너희를 사람을 낚는 어부가 되게 하리라 하시니","wk":12},{"n":26,"b":"요한복음","r":"20:21","x":"예수께서 또 이르시되 너희에게 평강이 있을지어다 아버지께서 나를 보내신 것 같이 나도 너희를 보내노라","wk":12},{"n":27,"b":"로마서","r":"11:36","x":"이는 만물이 주에게서 나오고 주로 말미암고 주에게로 돌아감이라 그에게 영광이 세세에 있을지어다 아멘","wk":13},{"n":28,"b":"에베소서","r":"4:22-24","x":"너희는 유혹의 욕심을 따라 썩어져 가는 구습을 따르는 옛 사람을 벗어 버리고 오직 너희의 심령이 새롭게 되어 하나님을 따라 의와 진리의 거룩함으로 지으심을 받은 새 사람을 입으라","wk":13},{"n":29,"b":"창세기","r":"50:20","x":"당신들은 나를 해하려 하였으나 하나님은 그것을 선으로 바꾸사 오늘과 같이 많은 백성의 생명을 구원하게 하시려 하셨나니","wk":14},{"n":30,"b":"에베소서","r":"4:32","x":"서로 친절하게 하며 불쌍히 여기며 서로 용서하기를 하나님이 그리스도 안에서 너희를 용서하심과 같이 하라","wk":14},{"n":31,"b":"요한일서","r":"3:18","x":"자녀들아 우리가 말과 혀로만 사랑하지 말고 행함과 진실함으로 하자","wk":15},{"n":32,"b":"야고보서","r":"2:17","x":"이와 같이 행함이 없는 믿음은 그 자체가 죽은 것이라","wk":15},{"n":33,"b":"잠언","r":"4:23","x":"모든 지킬 만한 것 중에 더욱 네 마음을 지키라 생명의 근원이 이에서 남이니라","wk":16},{"n":34,"b":"에베소서","r":"4:29","x":"무릇 더러운 말은 너희 입 밖에도 내지 말고 오직 덕을 세우는 데 소용되는 대로 선한 말을 하여 듣는 자들에게 은혜를 끼치게 하라","wk":16},{"n":35,"b":"마태복음","r":"6:24","x":"한 사람이 두 주인을 섬기지 못할 것이니 혹 이를 미워하고 저를 사랑하거나 혹 이를 중히 여기고 저를 경히 여김이라 너희가 하나님과 재물을 겸하여 섬기지 못하느니라","wk":17},{"n":36,"b":"빌립보서","r":"4:11","x":"내가 궁핍하므로 말하는 것이 아니니라 어떠한 형편에든지 나는 자족하기를 배웠노니","wk":17},{"n":37,"b":"요한복음","r":"4:24","x":"하나님은 영이시니 예배하는 자가 영과 진리로 예배할지니라","wk":18},{"n":38,"b":"로마서","r":"12:1","x":"그러므로 형제들아 내가 하나님의 모든 자비하심으로 너희를 권하노니 너희 몸을 하나님이 기뻐하시는 거룩한 산 제물로 드리라 이는 너희가 드릴 영적 예배니라","wk":18},{"n":39,"b":"창세기","r":"2:18","x":"여호와 하나님이 이르시되 사람이 혼자 사는 것이 좋지 아니하니 내가 그를 위하여 돕는 배필을 지으리라 하시니라","wk":19},{"n":40,"b":"에베소서","r":"5:21","x":"그리스도를 경외함으로 피차 복종하라","wk":19},{"n":41,"b":"히브리서","r":"11:6","x":"믿음이 없이는 하나님을 기쁘시게 하지 못하나니 하나님께 나아가는 자는 반드시 그가 계신 것과 또한 그가 자기를 찾는 자들에게 상 주시는 이심을 믿어야 할지니라","wk":20},{"n":42,"b":"히브리서","r":"12:2","x":"믿음의 주요 또 온전하게 하시는 이인 예수를 바라보자 그는 그 앞에 있는 기쁨을 위하여 십자가를 참으사 부끄러움을 개의치 아니하시더니 하나님 보좌 우편에 앉으셨느니라","wk":20},{"n":43,"b":"창세기","r":"1:28","x":"하나님이 그들에게 복을 주시며 하나님이 그들에게 이르시되 생육하고 번성하여 땅에 충만하라, 땅을 정복하라, 바다의 물고기와 하늘의 새와 땅에 움직이는 모든 생물을 다스리라 하시니라","wk":21},{"n":44,"b":"마태복음","r":"5:16","x":"이같이 너희 빛이 사람 앞에 비치게 하여 그들로 너희 착한 행실을 보고 하늘에 계신 너희 아버지께 영광을 돌리게 하라","wk":21},{"n":45,"b":"사도행전","r":"1:8","x":"오직 성령이 너희에게 임하시면 너희가 권능을 받고 예루살렘과 온 유대와 사마리아와 땅 끝까지 이르러 내 증인이 되리라 하시니라","wk":22},{"n":46,"b":"디모데후서","r":"4:2","x":"너는 말씀을 전파하라 때를 얻든지 못 얻든지 항상 힘쓰라 범사에 오래 참음과 가르침으로 경책하며 경계하며 권하라","wk":22},{"n":47,"b":"로마서","r":"13:8","x":"피차 사랑의 빚 외에는 아무에게든지 아무 빚도 지지 말라 남을 사랑하는 자는 율법을 다 이루었느니라","wk":23},{"n":48,"b":"마태복음","r":"10:28","x":"몸은 죽여도 영혼은 능히 죽이지 못하는 자들을 두려워하지 말고 오직 몸과 영혼을 능히 지옥에 멸하실 수 있는 이를 두려워하라","wk":23}]};
+const KEY='kcpc-verse-v1', DAY=864e5, GAPS=[0,1,2,4,8,16,32];
+const app=document.getElementById('app'), nav=document.getElementById('nav');
+let S={week:0,set:today(),card:{},mode:'ref',scope:'week'};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+let view='home', deck=[], pos=0, flipped=false, typed=null, done=0, again=new Set();
+
+function today(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// The chosen week moves forward by one every 7 days.
+function curWeek(){return Math.max(0,Math.min(23,S.week+Math.floor((today()-S.set)/7)))}
+const st=n=>S.card[n]||{box:0,due:0};
+const learned=n=>st(n).box>=3;
+const due=v=>st(v.n).box>0&&st(v.n).due<=today();
+const weekLabel=i=>{const w=D.weeks[i];return `${w.c}과정 ${w.w}주`};
+const SCOPES={week:['이번 주',v=>v.wk===curWeek()],sofar:['지금까지',v=>v.wk<=curWeek()],due:['복습할 것',due],c0:['1. 기초',v=>D.weeks[v.wk].c===1],c1:['2. 교리',v=>D.weeks[v.wk].c===2],c2:['3. 삶',v=>D.weeks[v.wk].c===3],all:['전체 48',()=>true]};
+const MODES={ref:'장절 → 말씀',text:'말씀 → 장절',first:'첫 글자',blank:'빈칸',type:'직접 쓰기'};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ref=v=>`${v.b} ${v.r}`;
+
+function start(list,shuffle){
+  deck=list.map(v=>v.n-1);
+  if(shuffle)for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+  pos=0;done=0;again=new Set();reset();view='study';render();
+}
+const startScope=k=>{S.scope=k;save();start(D.verses.filter(SCOPES[k][1]))};
+function reset(){flipped=false;typed=null;try{speechSynthesis.cancel()}catch(e){}}
+function go(d){pos=Math.max(0,Math.min(deck.length-1,pos+d));reset();render()}
+function grade(ok){
+  const v=D.verses[deck[pos]], c=st(v.n);
+  // A card missed earlier in this round goes back to box 1, not up.
+  const box=ok?(again.has(v.n)?1:Math.min(6,c.box+1)):1;
+  S.card[v.n]={box,due:today()+(ok?GAPS[box]:0)};save();
+  if(ok)done++;else{again.add(v.n);deck.push(deck[pos])}
+  pos++;reset();render();
+}
+function speak(v){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(`${v.b} ${v.r.replace(':','장 ').replace('-','절에서 ').replace('b',' 하반')}절. ${v.x}`);u.lang='ko-KR';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+
+function home(){
+  const w=curWeek(), wk=D.weeks[w], vs=D.verses.filter(v=>v.wk===w);
+  const n=D.verses.filter(v=>learned(v.n)).length, d=D.verses.filter(due).length;
+  return `<h1>제자훈련 성경암송</h1>
+  <div class="box"><div class="row"><button class="fit" data-a="wk" data-v="-1" aria-label="이전 주" ${w?'':'disabled'}>‹</button>
+  <div style="text-align:center"><div class="sub">이번 주 · ${weekLabel(w)}</div><div class="big">${esc(wk.t)}</div><div class="sub">${D.courses[wk.c-1]}</div></div>
+  <button class="fit" data-a="wk" data-v="1" aria-label="다음 주" ${w<23?'':'disabled'}>›</button></div>
+  <p style="text-align:center">${vs.map(ref).join(' · ')}</p>
+  <div class="row"><button class="pri" data-a="scope" data-v="week">이번 주 암송 시작</button></div>
+  <p class="sub" style="margin:8px 0 0">‹ › 로 현재 주를 맞추면 7일마다 다음 주로 넘어갑니다.</p></div>
+  <div class="box"><div class="row"><span>외운 말씀</span><b class="fit">${n} / 48</b></div><div class="bar"><i style="width:${n/48*100}%"></i></div>
+  <div class="row"><button data-a="scope" data-v="due" ${d?'':'disabled'}>복습할 것 ${d}</button><button data-a="scope" data-v="sofar">지금까지 복습</button></div></div>
+  <h2>과정별</h2><div class="chips">${['c0','c1','c2','all'].map(k=>`<button data-a="scope" data-v="${k}">${SCOPES[k][0]}</button>`).join('')}</div>`+installHint();
+}
+function installHint(){
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return '';
+  return `<h2>홈 화면에 추가</h2><div class="box sub">iPhone: Safari에서 공유 버튼 → ‘홈 화면에 추가’<br>Android: Chrome에서 ⋮ 메뉴 → ‘홈 화면에 추가’ 또는 ‘앱 설치’<br>카카오톡에서 열었다면 먼저 Safari나 Chrome으로 여세요.</div>`;
+}
+function hide(v){
+  const words=v.x.split(' ');
+  if(S.mode==='first')return words.map(x=>esc(x[0])+'<span aria-hidden="true">'+'○'.repeat(x.length-1)+'</span>').join(' ');
+  // Every third word is blanked, offset by verse number.
+  return words.map((x,i)=>(i+v.n)%3===0?`<button class="gap" data-a="gap" aria-label="빈칸 보기">${esc(x)}</button>`:esc(x)).join(' ');
+}
+// Longest common subsequence, so one missed word does not mark the rest wrong.
+function check(answer,input){
+  const norm=s=>s.replace(/[^\p{L}\p{N}]/gu,'');
+  const a=answer.split(' '), b=input.split(/\s+/).map(norm).filter(Boolean);
+  const L=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)L[i][j]=norm(a[i])===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];for(let i=0,j=0;i<a.length;){
+    if(j<b.length&&norm(a[i])===b[j]){out.push(`<span class="hit">${esc(a[i])}</span>`);i++;j++}
+    else if(j<b.length&&L[i][j+1]>L[i+1][j])j++;
+    else{out.push(`<span class="miss">${esc(a[i])}</span>`);i++}}
+  return {html:out.join(' '),score:Math.round(L[0][0]/a.length*100)};
+}
+function study(){
+  const chips=`<div class="chips">${Object.entries(MODES).map(([k,l])=>`<button data-a="mode" data-v="${k}" aria-pressed="${S.mode===k}">${l}</button>`).join('')}</div>`;
+  if(!deck.length)start0();
+  if(pos>=deck.length)return `<div class="box" style="text-align:center;margin-top:20vh"><div class="big">수고하셨습니다 🙌</div><p>${done}개의 말씀을 암송했습니다.</p><div class="row"><button data-a="redo">다시 하기</button><button class="pri" data-a="tab" data-v="home">홈으로</button></div></div>`;
+  const v=D.verses[deck[pos]], w=D.weeks[v.wk];
+  const head=`<div class="row sub"><span>${weekLabel(v.wk)} · ${esc(w.t)}</span><span class="fit">${pos+1} / ${deck.length}</span></div>`;
+  const full=`<p class="verse">${esc(v.x)}</p><b>${ref(v)}</b>`;
+  let body;
+  if(S.mode==='type'){
+    const r=typed===null?null:check(v.x,typed);
+    body=`<div class="box" style="margin-top:10px"><div class="big">${ref(v)}</div></div>`+(r?`<div class="box"><b>${r.score}% 일치</b><p class="verse">${r.html}</p></div><div class="row"><button data-a="retype">다시 쓰기</button></div>`:`<textarea id="in" aria-label="말씀 입력" placeholder="말씀을 적어 보세요"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-a="check">확인</button></div>`);
+  }else{
+    const front=S.mode==='ref'?`<div class="big">${ref(v)}</div>`:S.mode==='text'?`<p class="verse">${esc(v.x)}</p>`:`<p class="verse">${hide(v)}</p><b>${ref(v)}</b>`;
+    body=`<div class="scene"><div class="flip${flipped?' on':''}" data-a="flip"><div class="face" ${flipped?'inert':''}>${front}<span class="sub">카드를 눌러 뒤집기</span></div><div class="face back" ${flipped?'':'inert'}>${full}</div></div></div><div class="row" style="margin-bottom:8px"><button data-a="flip">뒤집기</button><button data-a="say">🔊 듣기</button></div>`;
+  }
+  return chips+head+body+`<div class="row" style="margin-top:8px"><button class="fit" data-a="go" data-v="-1" aria-label="이전 카드" ${pos?'':'disabled'}>‹</button><button data-a="grade" data-v="0" style="color:var(--no)">다시 볼게요</button><button data-a="grade" data-v="1" class="pri">외웠어요</button><button class="fit" data-a="go" data-v="1" aria-label="다음 카드" ${pos<deck.length-1?'':'disabled'}>›</button></div><div class="row" style="margin-top:8px"><button data-a="shuffle">순서 섞기</button></div>`;
+}
+function start0(){const l=D.verses.filter(SCOPES[S.scope][1]);deck=(l.length?l:D.verses.filter(SCOPES.week[1])).map(v=>v.n-1);pos=0}
+function list(){
+  let h='<h1>암송 목록</h1>', c=0;
+  D.weeks.forEach((w,i)=>{
+    if(w.c!==c){c=w.c;h+=`<h2>${c}. ${D.courses[c-1]}</h2>`}
+    h+=`<div class="sub" style="margin:10px 0 4px">${w.w}주 · ${esc(w.t)}${i===curWeek()?' · 이번 주':''}</div>`;
+    D.verses.filter(v=>v.wk===i).forEach(v=>h+=`<button class="item" data-a="one" data-v="${v.n}"><b>${learned(v.n)?'✓ ':''}${ref(v)}</b><span>${esc(v.x)}</span></button>`);
+  });
+  return h+'<div class="row" style="margin-top:20px"><button data-a="wipe">암송 기록 지우기</button></div>';
+}
+let wipeArmed=false;
+function render(){
+  app.innerHTML={home,study,list}[view]();
+  nav.innerHTML=[['home','홈'],['study','카드'],['list','목록']].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${view===k?'aria-current="page"':''}>${l}</button>`).join('');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;
+  const a=t.dataset.a, x=t.dataset.v;
+  if(a==='tab'){view=x;reset();render();scrollTo(0,0)}
+  else if(a==='wk'){S.week=curWeek()+ +x;S.set=today();save();render()}
+  else if(a==='scope'){startScope(x);scrollTo(0,0)}
+  else if(a==='mode'){S.mode=x;save();reset();render()}
+  else if(a==='flip'){flipped=!flipped;const f=document.querySelector('.flip');f.classList.toggle('on',flipped);[...f.children].forEach((c,i)=>c.inert=i===(flipped?0:1))}
+  else if(a==='gap'){e.stopPropagation();t.classList.toggle('show')}
+  else if(a==='say')speak(D.verses[deck[pos]]);
+  else if(a==='check'){typed=document.getElementById('in').value;render()}
+  else if(a==='retype'){typed=null;render()}
+  else if(a==='grade')grade(x==='1');
+  else if(a==='go')go(+x);
+  else if(a==='shuffle')start(deck.slice(pos).filter((n,i,s)=>s.indexOf(n)===i).map(i=>D.verses[i]),true);
+  else if(a==='redo')start([...new Set(deck)].map(i=>D.verses[i]));
+  else if(a==='one'){const n=+x;start(D.verses.filter(v=>v.wk===D.verses[n-1].wk));pos=deck.indexOf(n-1);render();scrollTo(0,0)}
+  else if(a==='wipe'){if(wipeArmed){S.card={};save();wipeArmed=false;render()}else{wipeArmed=true;t.textContent='한 번 더 누르면 모두 지워집니다'}}
+});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
