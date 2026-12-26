@@ -1,0 +1,18 @@
+name: Build English version
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build_en.py .
+        env:
+          ESV_API_KEY: ${{ secrets.ESV_API_KEY }}
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add en index.html
+          git diff --cached --quiet || git commit -m "Build English (ESV) version"
+          git push
