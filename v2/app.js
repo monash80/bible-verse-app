@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='v2.4';
+const VERSION='v2.5';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -62,7 +62,7 @@ function grade(ok){
 }
 function speak(v){try{
   speechSynthesis.cancel();
-  const r=v.r.replace(/[ab]$/,'');
+  const r=v.r.replace(/[ab상하]$/,'');
   const said=en()?r.replace(':',' verse ').replace('-',' to '):r.replace(':','장 ').replace('-','절에서 ')+'절';
   const u=new SpeechSynthesisUtterance(`${book(v)} ${said}. ${txt(v)}`);u.lang=en()?'en-US':'ko-KR';u.rate=.9;speechSynthesis.speak(u);
 }catch(e){}}
@@ -78,7 +78,7 @@ async function fetchEsv(){
     for(let i=0;i<todo.length;i++){
       if(lib!==mine||!en())break;
       busy=`Fetching ESV text… ${i+1} / ${todo.length}`;render();
-      const v=todo[i], q=encodeURIComponent(`${Verses.BOOKS[v.b].en} ${v.r.replace(/[ab]$/,'')}`);
+      const v=todo[i], q=encodeURIComponent(`${Verses.BOOKS[v.b].en} ${v.r.replace(/[ab상하]$/,'')}`);
       const res=await fetch(`https://api.esv.org/v3/passage/text/?q=${q}&${off}`,{headers:{Authorization:'Token '+key}});
       if(res.status===401||res.status===403){store(KK,'');throw new Error('The ESV API did not accept this key. Please enter it again.')}
       if(res.status===429)throw new Error('Too many requests. Wait a while, then try again.');

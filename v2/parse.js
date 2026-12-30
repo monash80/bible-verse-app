@@ -69,12 +69,12 @@ const BOOKS=`창세기|창|Genesis|Gen;Gn
 요한계시록|계|Revelation|Rev`.split('\n').map(l=>{const [ko,sh,en,alt]=l.split('|');return{ko,sh,en,alt:alt?alt.split(';'):[]}});
 const key=s=>s.toLowerCase().replace(/[\s.]/g,'');
 const BY={};
-BOOKS.forEach(b=>{b.more=b.ko.endsWith('서')?[]:[b.ko+'서'];if(b.sh==='수')b.more.push('여호수아기')});
+BOOKS.forEach(b=>{b.more=b.ko.endsWith('서')?[]:[b.ko+'서'];if(b.sh==='수')b.more.push('여호수아기');const n=b.ko.match(/^(요한|베드로)(일|이|삼)서$/)||b.ko.match(/^()$/);if(n&&n[1])b.more.push(n[1]+({일:1,이:2,삼:3})[n[2]]+'서')});
 BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt,...b.more].forEach(n=>BY[key(n)]=i));
 const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt,...b.more]).sort((a,b)=>b.length-a.length)
   .map(n=>n.replace(/^([123]) /,'$1\\s*').replace(/ /g,'\\s+'));
 // group 1 book, 2 chapter, 3 verse, 4 last verse, 5 half-verse letter
-const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z]))?(?:\\s*절)?`;
+const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z])|[상하](?![가-힣]))?(?:\\s*절)?`;
 // "16, 17" becomes "16-17"; "16, 18" stays a list.
 function verseList(first,rest){
   const out=[[+first,+first]];
@@ -124,15 +124,25 @@ function parse(raw,perWeek=2){
   const atStart=new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'), atEnd=new RegExp(bracket.source+'\\s*$','i');
   const trailing=lines.filter(l=>atEnd.test(l)).length>lines.filter(l=>!weekHead(l)&&atStart.test(l)).length;
   const weeks=[],courses={},found=new Map();
-  let week=-1,buf='',cur=null,sec='';
+  let week=-1,buf='',cur=null,sec='',lastId=null,title='',before='';
+  const labels=new Map(); // verse id -> [book, lesson, card title]
+  const LABEL=/\s*(\d{1,2})\s*권\s*(\d{1,2})\s*과(?:\s*[A-Za-z])?\s*$/;
   const add=(ref,text)=>{
     const id=ref.b+':'+ref.r, x=clean(text), old=found.get(id);
+    lastId=id;
     if(!old)found.set(id,{id,...ref,ko:x,en:'',wk:week,sec});
     else{if(x.length>old.ko.length){old.ko=x;old.wk=week} else if(old.wk<0)old.wk=week}
   };
   const flush=()=>{if(cur){add(cur.ref,cur.text);cur=null}};
+  // in card files the label ends a card, so a gap inside a card does not
+  const labelled=!trailing&&lines.filter(l=>LABEL.test(l)).length>=3;
   lines.forEach((l,i)=>{
     if(l[0]==='\u0001'){flush();buf='';sec=l.slice(1);return}
+    const tag=!trailing&&l.match(LABEL);
+    if(tag){
+      const rest=l.slice(0,tag.index);if(cur&&rest)cur.text+=' '+rest;
+      flush();if(lastId)labels.set(lastId,[+tag[1],+tag[2],title]);lastId=null;return;
+    }
     const h=weekHead(l);
     if(h){flush();buf='';week=weeks.length;weeks.push({c:h.c,t:h.t});return}
     const c=l.match(/^([1-9])\.\s+(\D[^\[\]]{1,40})$/);
@@ -143,17 +153,28 @@ function parse(raw,perWeek=2){
       let m;while((m=buf.match(bracket))){const before=buf.slice(0,m.index);if(clean(before))add(mk([m[0],...m.slice(1)]),before);buf=buf.slice(m.index+m[0].length)}
       return;
     }
-    if(!l){if(cur&&clean(cur.text))flush();return}
+    if(!l){if(!labelled&&cur&&clean(cur.text))flush();return}
     const all=refs(l), lead=l.match(new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'));
     const tail=!lead&&l.match(atEnd);
     if(tail){flush();add(mk([tail[0],...tail.slice(1)]),l.slice(0,tail.index));return}
     if(all.length>1&&!clean(l.replace(new RegExp(REF,'gi'),'').replace(/[,;/·|]/g,''))){flush();all.forEach(m=>add(mk(m),''))}
-    else if(lead){flush();cur={ref:mk(lead),text:l.slice(lead[0].length)}}
+    else if(lead){flush();title=before;cur={ref:mk(lead),text:l.slice(lead[0].length)}}
     else if(cur)cur.text+=' '+l;
     else if(all.length===1&&all[0].index+all[0][0].length===l.length)add(mk(all[0]),l.slice(0,all[0].index));
+    if(!lead&&!cur)before=l;
   });
   flush();
+  if(labels.size>=3)return {...byLabel([...found.values()],labels),spaced:fix.spaced};
   return {...group([...found.values()],weeks,courses,perWeek),spaced:fix.spaced};
+}
+// Weeks and courses from card labels. Verses without one (a schedule table) that are not on any card are dropped.
+function byLabel(all,labels){
+  const verses=all.filter(v=>labels.has(v.id)), key=v=>labels.get(v.id)[0]*100+labels.get(v.id)[1];
+  verses.sort((a,b)=>key(a)-key(b));
+  const books=[...new Set(verses.map(v=>labels.get(v.id)[0]))], keys=[...new Set(verses.map(key))];
+  const weeks=keys.map(k=>({c:books.indexOf(Math.floor(k/100)),t:labels.get(verses.find(v=>key(v)===k).id)[2]}));
+  verses.forEach(v=>{v.wk=keys.indexOf(key(v));delete v.sec});
+  return {courses:books.map(b=>b+'권'),weeks,verses};
 }
 // Use the file's week headings if it has them, otherwise N verses a week.
 function group(verses,weeks,courses,perWeek){
@@ -172,18 +193,46 @@ function group(verses,weeks,courses,perWeek){
   return {courses:cs.map(c=>courses[c]||''),weeks:used.map(i=>({c:cs.indexOf(weeks[i].c),t:weeks[i].t})),verses};
 }
 // Rebuild lines from the positioned text pieces of a PDF page.
+// Pages set in columns (for example three cards across) are read one column at a time.
 function pdfLines(items){
   const rows=[];
   for(const it of items){
-    if(!it.str)continue;
+    if(!it.str||!it.str.trim())continue;
     const y=it.transform[5],x=it.transform[4],h=it.height||Math.abs(it.transform[3])||10;
     let row=rows.find(r=>Math.abs(r.y-y)<h*.5);
-    if(!row)rows.push(row={y,parts:[]});
+    if(!row)rows.push(row={y,h,parts:[]});
     row.parts.push({x,w:it.width,h,s:it.str});
   }
-  return rows.sort((a,b)=>b.y-a.y).map(r=>{let out='',end=null;
-    for(const p of r.parts.sort((a,b)=>a.x-b.x)){if(end!==null){const g=p.x-end;if(g>p.h*1.5)out+='   ';else if(g>p.h*.18&&!/\s$/.test(out))out+=' '}out+=p.s;end=p.x+p.w}
+  rows.sort((a,b)=>b.y-a.y);
+  const join=parts=>{let out='',end=null;
+    for(const p of parts){if(end!==null){const g=p.x-end;if(g>p.h*1.5)out+='   ';else if(g>p.h*.18&&!/\s$/.test(out))out+=' '}out+=p.s;end=p.x+p.w}
+    // some Word-made PDFs record 순 and 란 as look-alike codes that Korean never uses
+    return out.replace(/숚/g,'순').replace(/띾/g,'란')};
+  const cols=columns(rows);
+  if(!cols)return rows.map(r=>join(r.parts)).join('\n');
+  return cols.map(([from,to])=>{let out='',last=null;
+    for(const r of rows){
+      const parts=r.parts.filter(p=>p.x>=from&&p.x<to);
+      if(!parts.length)continue;
+      if(last!==null&&last-r.y>r.h*1.9)out+='\n';
+      out+=join(parts)+'\n';last=r.y;
+    }
     return out}).join('\n');
+}
+// Columns are divided by vertical strips that (almost) no text crosses. Short table cells do not count.
+function columns(rows){
+  const parts=rows.flatMap(r=>r.parts).filter(p=>p.s.trim());
+  if(parts.length<10)return null;
+  const h=parts.map(p=>p.h).sort((a,b)=>a-b)[parts.length>>1];
+  const lo=Math.floor(Math.min(...parts.map(p=>p.x))), hi=Math.ceil(Math.max(...parts.map(p=>p.x+p.w)));
+  const cover=new Array(hi-lo+1).fill(0);
+  for(const p of parts)for(let x=Math.floor(p.x);x<p.x+p.w;x++)cover[x-lo]++;
+  const cuts=[];let from=null;
+  cover.forEach((n,i)=>{if(n<=Math.floor(rows.length*.02)){from??=i}else{if(from!==null&&i-from>=h*.6)cuts.push(lo+(from+i)/2);from=null}});
+  if(!cuts.length)return null;
+  const cols=[-1e9,...cuts].map((c,i)=>[c,cuts[i]??1e9]);
+  const prose=([a,b])=>{const len=rows.map(r=>r.parts.filter(p=>p.x>=a&&p.x<b).map(p=>p.s).join('').trim().length).filter(n=>n).sort((x,y)=>x-y);return len.length>=5&&len[Math.floor(len.length*.75)]>=11}; // mostly sentences, not cells
+  return cols.every(prose)?cols:null;
 }
 const api={BOOKS,parse,oneRef,pdfLines};
 if(typeof module!=='undefined')module.exports=api;else root.Verses=api;
