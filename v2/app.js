@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='v2.7';
+const VERSION='v2.8';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -25,11 +25,10 @@ welcome:'Upload a PDF or Word file of Bible verses to make your own memory cards
 spaced:'This file has a space between every character, so they were joined. The original word spacing is not in the file: please add it below.',ocrCheck:'Text was recognised from a picture or scan. Words and reference numbers may be wrong: compare with the original.',private:'The file is read on this phone and is not sent anywhere.',per:'For files without week headings:',perUnit:'verses a week',reading:'Reading the file…',found:(n,w)=>`${n} verses, ${w} weeks`,checkIt:'Check and correct them, then save.',save:'Save and start',cancel:'Cancel',del:'Delete',add:'Add a verse',refL:'Reference (e.g. John 3:16)',edit:'Edit verses',newFile:'Upload a new file',clear:'Delete all uploaded verses',
 nothing:'No verses found. Check that references like “John 3:16” appear. Take photos straight and in good light.',badFile:'Could not open the file. Save .hwp, .doc, .ppt or .xls as .hwpx, .docx, .pptx, .xlsx or PDF. Split scanned PDFs over 400 pages.',badRef:n=>`Reference ${n} is not recognised.`,tooMany:`You can store up to ${MAX} verses.`,full:'Not enough storage space.',missing:n=>`${n} verses have no text.`,
 install:'Add to Home Screen',installHow:'iPhone: in Safari, Share → Add to Home Screen<br>Android: in Chrome, ⋮ → Add to Home screen or Install app<br>Opened in KakaoTalk? Switch to Safari or Chrome first.'}};
-// English needs the owner's own ESV key, so people without one never see it.
+// English is the public-domain World English Bible, except on a device with its own ESV key.
 // To set a key on a device: tap the version number on the file tab five times.
 let setup=false, taps=0;
-const canEn=()=>setup||!!load(KK,'');
-if(!canEn())S.lang='ko';
+const hasKey=()=>!!load(KK,'');
 const t=()=>T[S.lang];
 const en=()=>S.lang==='en';
 
@@ -42,8 +41,30 @@ const learned=id=>st(id).box>=3;
 const due=v=>st(v.id).box>0&&st(v.id).due<=today();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const book=v=>Verses.BOOKS[v.b][S.lang];
-const ref=v=>`${book(v)} ${v.r}`;
-const txt=v=>(en()?v.en:v.ko)||'';
+const ref=v=>`${book(v)} ${v.r}${en()&&!hasKey()?' (WEB)':''}`; // say which translation is shown
+const txt=v=>(en()?(hasKey()?v.en:webText(v)):v.ko)||'';
+
+/* ---------- World English Bible, one file per book in web/ ---------- */
+const WEB={}, webBusy=new Set();
+// v.r looks like "10:9-10", "3:16,18" or "11:36상"
+function webText(v){
+  const book=WEB[v.b];if(!book)return '';
+  const [c,list]=v.r.split(':'), out=[];
+  for(const part of list.replace(/[ab상하]$/,'').split(',')){
+    const [a,b]=part.split('-').map(Number);
+    for(let n=a;n<=(b||a);n++)if(book[c]?.[n])out.push(book[c][n]);
+  }
+  return out.join(' ');
+}
+function loadWeb(){
+  if(!en()||hasKey()||!lib)return;
+  for(const b of new Set(lib.verses.map(v=>v.b))){
+    if(WEB[b]||webBusy.has(b))continue;
+    webBusy.add(b);
+    fetch(`web/${b}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{WEB[b]=j;webBusy.delete(b);render()})
+      .catch(()=>{webBusy.delete(b)}); // tried again at the next screen change
+  }
+}
 const shown=v=>txt(v)||t().none;
 const byId=id=>lib.verses.find(v=>v.id===id);
 // Weeks are numbered within their course.
@@ -103,13 +124,13 @@ function esvPanel(){
   if(busy)return `<div class="box" role="status">${esc(busy)}</div>`;
   const n=needEn().length, key=load(KK,'');
   if(!n)return '';
-  if(!key)return `<div class="box"><b>ESV API key needed</b><p class="sub">English verses come from the ESV API. Get a free key: sign in at <a href="https://api.esv.org/account/create-application/" target="_blank" rel="noopener">api.esv.org</a> and create an API application (non-commercial use). The key is kept only on this phone.</p><input id="key" type="password" autocomplete="off" aria-label="ESV API key" placeholder="Paste your API key"><div class="row" style="margin-top:8px"><button class="pri" data-a="key">Save and get verses</button></div>${note?`<p class="err">${esc(note)}</p>`:''}</div>`;
+  if(!key)return !setup?'':`<div class="box"><b>ESV API key needed</b><p class="sub">English verses come from the ESV API. Get a free key: sign in at <a href="https://api.esv.org/account/create-application/" target="_blank" rel="noopener">api.esv.org</a> and create an API application (non-commercial use). The key is kept only on this phone.</p><input id="key" type="password" autocomplete="off" aria-label="ESV API key" placeholder="Paste your API key"><div class="row" style="margin-top:8px"><button class="pri" data-a="key">Save and get verses</button></div>${note?`<p class="err">${esc(note)}</p>`:''}</div>`;
   return `<div class="box"><span class="sub">${n} verses still need English text.</span>${note?`<p class="err">${esc(note)}</p>`:''}<div class="row" style="margin-top:8px"><button data-a="fetch">Get ESV text</button><button class="fit" data-a="forget">Change key</button></div></div>`;
 }
-const esvNotice=()=>en()&&lib?'<p class="sub">Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. <a href="https://www.esv.org" target="_blank" rel="noopener">www.esv.org</a></p>':'';
+const esvNotice=()=>!en()||!lib?'':!hasKey()?'<p class="sub">English: World English Bible (WEB), public domain.</p>':'<p class="sub">Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. <a href="https://www.esv.org" target="_blank" rel="noopener">www.esv.org</a></p>';
 
 /* ---------- screens ---------- */
-const langBar=()=>!canEn()?'':`<div class="lang">${[['ko','한국어'],['en','English']].map(([k,l])=>`<button data-a="lang" data-v="${k}" aria-pressed="${S.lang===k}">${l}</button>`).join('')}</div>`;
+const langBar=()=>`<div class="lang">${[['ko','한국어'],['en',hasKey()?'English':'English (WEB)']].map(([k,l])=>`<button data-a="lang" data-v="${k}" aria-pressed="${S.lang===k}">${l}</button>`).join('')}</div>`;
 const installHint=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':`<h2>${t().install}</h2><div class="box sub">${t().installHow}</div>`;
 function home(){
   if(!lib)return `${langBar()}<h1>${t().title}</h1><div class="box"><p>${t().welcome}</p><div class="row"><button class="pri" data-a="tab" data-v="file">${t().newFile}</button></div></div>${installHint()}`;
@@ -181,6 +202,7 @@ function file(){
   ${lib?`<div class="box"><b>${esc(lib.title)}</b><div class="sub">${t().found(lib.verses.length,lib.weeks.length)}</div>${lib.verses.some(v=>!v.ko)?`<p class="err">${t().missing(lib.verses.filter(v=>!v.ko).length)}</p>`:''}<div class="row" style="margin-top:8px"><button data-a="edit">${t().edit}</button></div><div class="row" style="margin-top:8px"><button data-a="clear">${wipeArmed==='clear'?t().sure:t().clear}</button></div></div>`:''}`;
 }
 function render(){
+  loadWeb();
   document.documentElement.lang=S.lang;
   app.innerHTML=(view!=='file'||!draft?esvPanel():'')+{home,study,list,file}[view]()+esvNotice();
   nav.innerHTML=[['home',t().home],['study',t().cards],['list',t().list],['file',t().file]].map(([k,l])=>`<button data-a="tab" data-v="${k}" ${view===k?'aria-current="page"':''}>${l}</button>`).join('');
