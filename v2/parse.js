@@ -73,17 +73,42 @@ BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt].forEach(n=>BY[key(n)]=i));
 const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt]).sort((a,b)=>b.length-a.length)
   .map(n=>n.replace(/^([123]) /,'$1\\s*').replace(/ /g,'\\s+'));
 // group 1 book, 2 chapter, 3 verse, 4 last verse, 5 half-verse letter
-const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장)\\s*(\\d{1,3})(?:\\s*(?:[-~–—]|절에서)\\s*(\\d{1,3}))?([ab](?![A-Za-z]))?(?:\\s*절)?`;
-const mk=m=>({b:BY[key(m[1])],r:`${+m[2]}:${+m[3]}${m[4]?'-'+ +m[4]:''}${m[5]?m[5].toLowerCase():''}`});
+const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z]))?(?:\\s*절)?`;
+// "16, 17" becomes "16-17"; "16, 18" stays a list.
+function verseList(first,rest){
+  const out=[[+first,+first]];
+  for(const m of (rest||'').matchAll(/(,|[-~–—]|절에서)\s*(\d+)/g)){
+    const last=out[out.length-1], n=+m[2];
+    if(m[1]!==',')last[1]=n; else if(n===last[1]+1)last[1]=n; else out.push([n,n]);
+  }
+  return out.map(([a,b])=>a===b?a:a+'-'+b).join(',');
+}
+const mk=m=>({b:BY[key(m[1])],r:`${+m[2]}:${verseList(m[3],m[4])}${m[5]?m[5].toLowerCase():''}`});
+// Some files put a space between every character. Join them so references can be read.
+const oneChar=l=>{const w=l.split(/\s+/).filter(Boolean);return w.length?w.filter(x=>x.length===1).length/w.length:0};
+function despace(lines){
+  const words=lines.join(' ').split(/\s+/).filter(Boolean);
+  const spaced=words.length>10&&words.filter(x=>x.length===1&&/[가-힣]/.test(x)).length/words.length>.55;
+  return {spaced,lines:spaced?lines.map(l=>/[가-힣]/.test(l)&&oneChar(l)>.6?l.replace(/\s+/g,''):l):lines};
+}
 const oneRef=s=>{const m=String(s).trim().match(new RegExp('^'+REF+'$','i'));return m?mk(m):null};
 const refs=s=>[...s.matchAll(new RegExp(REF,'gi'))];
-const clean=s=>s.replace(/\s+/g,' ').replace(/^\s*(?:\d{1,3}\s*[.)]|[•·▪○●\-–*])\s*/,'').replace(/^["“](.*)["”]$/,'$1').replace(/^[\s:|\-–—]+|[\s:|\-–—]+$/g,'').trim();
+const clean=s=>s.replace(/\s+/g,' ').replace(/^\s*(?:\d{1,3}\s*[.)]|[•·▪○●\-–*])\s*/,'').replace(/^[,\s]*["“](.*)["”]$/,'$1').replace(/^[\s:,;|\-–—]+|[\s:;|\-–—]+$/g,'').trim();
 
 function parse(raw,perWeek=2){
   let lines=raw.replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ').split(/\r?\n|\f/).map(l=>l.trim());
+  const fix=despace(lines);lines=fix.lines;
   // page numbers and running page headers
   const seen={};lines.forEach(l=>seen[l]=(seen[l]||0)+1);
   lines=lines.filter(l=>!/^-?\s*\d{1,4}\s*-?$/.test(l)&&!(l&&seen[l]>=3&&l.length<40&&!refs(l).length));
+  const stem=l=>{const m=!refs(l).length&&l.match(/^(\D{2,30}?)\s*#?\d{1,3}$/);return m?m[1]:null};
+  const stems={};lines.forEach(l=>{const s=stem(l);if(s)stems[s]=(stems[s]||0)+1});
+  lines=lines.map(l=>stems[stem(l)]>=3?'\u0001':l);
+  // references written after the text without brackets: "... - 요 3:16", or on the line below
+  const only=new RegExp('^[-—–~\\s]*'+REF+'\\.?$','i'), dash=new RegExp('\\s[-—–]\\s*('+REF+')\\.?$','i');
+  const content=lines.filter(l=>l&&l!=='\u0001');
+  const below=content.length>1&&only.test(content[content.length-1])&&!only.test(content[0])&&!refs(content[0]).length;
+  lines=lines.map(l=>below&&only.test(l)?`[${l.replace(/^[-—–~\s]+|\.$/g,'')}]`:l.replace(dash,' [$1]'));
   const weekHead=l=>{
     let m=l.match(/^(\d{1,2})\.(\d{1,2})(?![\d:])\.?\s+(.+)$/)||l.match(/^(?:제\s*)?()(\d{1,2})\s*주(?:차)?(?![가-힣])[\s.:\-–]*(.*)$/)||l.match(/^()week\s*(\d{1,2})[\s.:\-–]*(.*)$/i);
     if(!m)return null;
@@ -103,6 +128,7 @@ function parse(raw,perWeek=2){
   };
   const flush=()=>{if(cur){add(cur.ref,cur.text);cur=null}};
   lines.forEach((l,i)=>{
+    if(l==='\u0001'){flush();buf='';return}
     const h=weekHead(l);
     if(h){flush();buf='';week=weeks.length;weeks.push({c:h.c,t:h.t});return}
     const c=l.match(/^([1-9])\.\s+(\D[^\[\]]{1,40})$/);
@@ -123,7 +149,7 @@ function parse(raw,perWeek=2){
     else if(all.length===1&&all[0].index+all[0][0].length===l.length)add(mk(all[0]),l.slice(0,all[0].index));
   });
   flush();
-  return group([...found.values()],weeks,courses,perWeek);
+  return {...group([...found.values()],weeks,courses,perWeek),spaced:fix.spaced};
 }
 // Use the file's week headings if it has them, otherwise N verses a week.
 function group(verses,weeks,courses,perWeek){
