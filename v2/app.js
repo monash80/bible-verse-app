@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='v2.5';
+const VERSION='v2.6';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -11,13 +11,15 @@ let view='home', deck=[], pos=0, flipped=false, typed=null, done=0, again=new Se
 let draft=null, note='', busy='', wipeArmed='';
 
 const T={
-ko:{title:'성경암송v2',week:'이번 주',start:'이번 주 암송 시작',prev:'이전 주',next:'다음 주',auto:'‹ › 로 현재 주를 맞추면 7일마다 다음 주로 넘어갑니다.',memo:'외운 말씀',due:'복습할 것',sofar:'지금까지 복습',groups:'과정별',all:'전체',wk:n=>`${n}주`,course:n=>`${n}과정`,
+ko:{doubtful:n=>`⚠ ${n}개 구절은 잘못 불러왔을 수 있습니다. 표시된 구절을 원본과 비교해 주세요.`,noDoubt:'자동 점검에서 이상이 없었습니다. 글자까지 맞는지는 원본과 비교해 주세요.',saveAnyway:'⚠ 표시가 있습니다. 한 번 더 누르면 저장',
+doubt:{ref:'장절을 알 수 없습니다.',empty:'본문이 없거나 너무 짧습니다.',long:'장절에 비해 본문이 너무 깁니다. 다른 구절이 섞였을 수 있습니다.',mixed:'본문에 다른 장절이나 제목이 섞여 있습니다.',numbers:'절 번호가 일부만 있습니다. 빠진 절이 있을 수 있습니다.',twice:'파일에 같은 장절이 서로 다른 본문으로 두 번 있습니다.'},title:'성경암송v2',week:'이번 주',start:'이번 주 암송 시작',prev:'이전 주',next:'다음 주',auto:'‹ › 로 현재 주를 맞추면 7일마다 다음 주로 넘어갑니다.',memo:'외운 말씀',due:'복습할 것',sofar:'지금까지 복습',groups:'과정별',all:'전체',wk:n=>`${n}주`,course:n=>`${n}과정`,
 ref:'장절 → 말씀',text:'말씀 → 장절',first:'첫 글자',blank:'빈칸',type:'직접 쓰기',flipHint:'카드를 눌러 뒤집기',flip:'뒤집기',listen:'🔊 듣기',again:'다시 볼게요',got:'외웠어요',shuffle:'순서 섞기',prevC:'이전 카드',nextC:'다음 카드',gap:'빈칸 보기',well:'수고하셨습니다 🙌',count:n=>`${n}개의 말씀을 암송했습니다.`,redo:'다시 하기',home:'홈',cards:'카드',list:'목록',file:'파일',match:'% 일치',retype:'다시 쓰기',input:'말씀 입력',ph:'말씀을 적어 보세요',check:'확인',listT:'암송 목록',wipe:'암송 기록 지우기',sure:'한 번 더 누르면 지워집니다',none:'(본문 없음)',
 welcome:'성경 구절이 담긴 PDF나 Word 파일을 올려 나만의 암송 카드를 만드세요.',upload:'파일 선택 (PDF, Word, 한글 hwpx, 엑셀, PPT, 사진 등)',pasted:'붙여넣은 글',pasteL:'또는 글을 붙여넣기',pasteGo:'구절 찾기',ocr:(p,n,x)=>`글자 인식 중… ${p}/${n}쪽. 화면을 켜 두세요.`,
 spaced:'이 파일은 글자마다 띄어져 있어 모두 붙였습니다. 원래의 띄어쓰기는 파일에 없으니, 아래 본문에 띄어쓰기를 넣어 주세요.',ocrCheck:'사진이나 스캔에서 글자를 인식했습니다. 글자나 장절 숫자가 틀릴 수 있으니 원본과 비교해 주세요.',private:'파일은 이 휴대폰 안에서만 읽으며 어디에도 전송되지 않습니다.',per:'주 제목이 없는 파일: 한 주에',perUnit:'절',reading:'파일을 읽는 중…',found:(n,w)=>`${n}개 구절, ${w}주`,checkIt:'내용을 확인하고 고친 뒤 저장하세요.',save:'저장하고 시작',cancel:'취소',del:'삭제',add:'구절 추가',refL:'장절 (예: 요 3:16)',edit:'구절 고치기',newFile:'새 파일 올리기',clear:'올린 구절 모두 지우기',
 nothing:'구절을 찾지 못했습니다. “요 3:16”이나 “요한복음 3장 16절”처럼 장절이 적혀 있는지 확인하세요. 사진은 밝고 반듯하게 찍어 주세요.',badFile:'파일을 열 수 없습니다. .hwp, .doc, .ppt, .xls는 .hwpx, .docx, .pptx, .xlsx나 PDF로 저장해 주세요. 400쪽이 넘는 스캔 PDF는 나누어 올려 주세요.',badRef:n=>`${n}번째 장절을 알 수 없습니다.`,tooMany:`최대 ${MAX}절까지 저장할 수 있습니다.`,full:'저장 공간이 부족합니다.',missing:n=>`본문이 없는 구절 ${n}개가 있습니다.`,
 install:'홈 화면에 추가',installHow:'iPhone: Safari에서 공유 → ‘홈 화면에 추가’<br>Android: Chrome에서 ⋮ → ‘홈 화면에 추가’ 또는 ‘앱 설치’<br>카카오톡에서 열었다면 먼저 Safari나 Chrome으로 여세요.'},
-en:{title:'성경암송v2',week:'This week',start:'Start this week',prev:'Previous week',next:'Next week',auto:'Set your week with ‹ ›. It moves on every 7 days.',memo:'Memorised',due:'Due',sofar:'Review so far',groups:'By course',all:'All',wk:n=>`Week ${n}`,course:n=>`Course ${n}`,
+en:{doubtful:n=>`⚠ ${n} verses may have loaded wrongly. Compare the marked ones with your file.`,noDoubt:'The automatic checks found no problem. Still compare the words with your file.',saveAnyway:'⚠ marks remain. Tap again to save',
+doubt:{ref:'Reference not recognised.',empty:'No text, or very little.',long:'Too long for this reference. Another verse may be mixed in.',mixed:'Another reference or a heading is mixed into the text.',numbers:'Only some verse numbers were found. A verse may be missing.',twice:'The file has this reference twice with different text.'},title:'성경암송v2',week:'This week',start:'Start this week',prev:'Previous week',next:'Next week',auto:'Set your week with ‹ ›. It moves on every 7 days.',memo:'Memorised',due:'Due',sofar:'Review so far',groups:'By course',all:'All',wk:n=>`Week ${n}`,course:n=>`Course ${n}`,
 ref:'Ref → Verse',text:'Verse → Ref',first:'First letters',blank:'Blanks',type:'Type it',flipHint:'Tap the card to flip',flip:'Flip',listen:'🔊 Listen',again:'Again later',got:'Got it',shuffle:'Shuffle',prevC:'Previous card',nextC:'Next card',gap:'Show word',well:'Well done 🙌',count:n=>`Verses recited: ${n}`,redo:'Again',home:'Home',cards:'Cards',list:'List',file:'File',match:'% match',retype:'Try again',input:'Type the verse',ph:'Write the verse',check:'Check',listT:'All verses',wipe:'Clear my progress',sure:'Tap again to erase',none:'(no text)',
 welcome:'Upload a PDF or Word file of Bible verses to make your own memory cards.',upload:'Choose a file (PDF, Word, hwpx, Excel, PowerPoint, photo…)',pasted:'Pasted text',pasteL:'Or paste text',pasteGo:'Find verses',ocr:(p,n,x)=>`Recognising text… page ${p}/${n}. Keep the screen on.`,
 spaced:'This file has a space between every character, so they were joined. The original word spacing is not in the file: please add it below.',ocrCheck:'Text was recognised from a picture or scan. Words and reference numbers may be wrong: compare with the original.',private:'The file is read on this phone and is not sent anywhere.',per:'For files without week headings:',perUnit:'verses a week',reading:'Reading the file…',found:(n,w)=>`${n} verses, ${w} weeks`,checkIt:'Check and correct them, then save.',save:'Save and start',cancel:'Cancel',del:'Delete',add:'Add a verse',refL:'Reference (e.g. John 3:16)',edit:'Edit verses',newFile:'Upload a new file',clear:'Delete all uploaded verses',
@@ -165,8 +167,9 @@ function list(){
 }
 function file(){
   const msg=note?`<p class="err" role="alert">${esc(note)}</p>`:'';
-  if(draft)return `<h1>${t().found(draft.verses.length,draft.weeks.length)}</h1><p class="sub">${t().checkIt}</p>${draft.spaced?`<p class="err">${t().spaced}</p>`:''}${draft.ocr?`<p class="err">${t().ocrCheck}</p>`:''}${msg}
-  ${draft.verses.map((v,i)=>`<div class="box entry"><div class="row"><input data-f="r" data-i="${i}" value="${esc(v.label)}" aria-label="${t().refL}" placeholder="${t().refL}"><button class="fit" data-a="del" data-v="${i}">${t().del}</button></div><textarea data-f="ko" data-i="${i}" aria-label="${t().input}">${esc(v.ko)}</textarea></div>`).join('')}
+  const why=draft?draft.verses.map(doubts):[], bad=why.filter(w=>w.length).length;
+  if(draft)return `<h1>${t().found(draft.verses.length,draft.weeks.length)}</h1><p class="${bad?'err':'sub'}" role="status">${bad?t().doubtful(bad):t().noDoubt}</p><p class="sub">${t().checkIt}</p>${draft.spaced?`<p class="err">${t().spaced}</p>`:''}${draft.ocr?`<p class="err">${t().ocrCheck}</p>`:''}${msg}
+  ${draft.verses.map((v,i)=>`<div class="box entry"><div class="row"><input data-f="r" data-i="${i}" value="${esc(v.label)}" aria-label="${t().refL}" placeholder="${t().refL}"><button class="fit" data-a="del" data-v="${i}">${t().del}</button></div><textarea data-f="ko" data-i="${i}" aria-label="${t().input}">${esc(v.ko)}</textarea>${why[i].map(w=>`<p class="err">⚠ ${t().doubt[w]}</p>`).join('')}</div>`).join('')}
   <div class="row"><button data-a="add">${t().add}</button></div><div class="row" style="margin-top:8px"><button data-a="cancel">${t().cancel}</button><button class="pri" data-a="savelib">${t().save}</button></div>`;
   return `${langBar()}<h1>${t().file}</h1><div class="box"><label class="file"><input type="file" id="file" multiple><span id="busy" role="status">${busy?esc(busy):t().upload}</span></label><p class="sub">${t().private} (${VERSION})</p>
   <label class="row sub"><span>${t().per}</span><input id="per" class="fit" type="number" min="1" max="20" value="${S.per}" style="width:5rem"><span class="fit">${t().perUnit}</span></label>${msg}<details><summary class="sub" style="padding:10px 0;cursor:pointer">${t().pasteL}</summary><textarea id="paste" aria-label="${t().pasteL}"></textarea><div class="row" style="margin-top:8px"><button data-a="paste">${t().pasteGo}</button></div></details></div>
@@ -292,6 +295,17 @@ async function fileText(f){
   if(s.slice(0,2000).includes('\0'))throw new Error('type');
   return s;
 }
+// Reasons an entry may be wrong. They cannot prove that the words themselves are right.
+function doubts(d){
+  const x=d.ko.trim(), r=Verses.oneRef(d.label), out=[];
+  if(!r)out.push('ref');
+  const m=r&&r.r.match(/:(\d+)(?:-(\d+))?/), n=m?(m[2]||m[1])-m[1]+1:1;
+  if(x.replace(/[\s\d월주일과번.:]/g,'').length<8)out.push('empty');
+  else if(x.length>220*n+80)out.push('long');
+  if(/\d\s*(:|장)\s*\d|\d+\s*(월|주|권)(\s|:|$)/.test(x))out.push('mixed');
+  if(d.warn)out.push(d.warn);
+  return out;
+}
 const asDraft=(data,title)=>({title,spaced:data.spaced,ocr:usedOcr,courses:data.courses,weeks:data.weeks,verses:data.verses.map(v=>({...v,label:`${Verses.BOOKS[v.b].ko} ${v.r}`}))});
 async function onFiles(files,pasted){
   note='';usedOcr=false;busy=t().reading;render();
@@ -359,7 +373,7 @@ document.addEventListener('click',e=>{
   else if(a==='del'){draft.verses.splice(+x,1);render()}
   else if(a==='add'){const last=draft.verses[draft.verses.length-1];draft.verses.push({label:'',ko:'',wk:last?last.wk:0});render()}
   else if(a==='cancel'){draft=null;note='';render()}
-  else if(a==='savelib')saveDraft();
+  else if(a==='savelib'){if(!wipeArmed&&draft.verses.some(v=>doubts(v).length)){wipeArmed=a;el.textContent=t().saveAnyway}else{wipeArmed='';saveDraft()}}
   else if(a==='paste'){const v=document.getElementById('paste').value;if(v.trim())onFiles([],v)}
   else if(a==='edit'){draft=asDraft(lib,lib.title);note='';render();scrollTo(0,0)}
   else if(a==='clear'){if(wipeArmed){lib=null;deck=[];wipeArmed='';try{localStorage.removeItem(LK)}catch(e){}}else wipeArmed=a;render()}

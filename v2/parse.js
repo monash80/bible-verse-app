@@ -111,7 +111,9 @@ function parse(raw,perWeek=2){
   // references written after the text without brackets: "... - 요 3:16", or on the line below
   const only=new RegExp('^[-—–~\\s]*'+REF+'\\.?$','i'), dash=new RegExp('\\s[-—–]\\s*('+REF+')\\.?$','i');
   const content=lines.filter(l=>l&&l[0]!=='\u0001');
-  const below=content.length>1&&only.test(content[content.length-1])&&!only.test(content[0])&&!refs(content[0]).length;
+  const headed=new RegExp('^(\\d{1,3}\\s*(?:월|주차|주|일|과|번))\\s*[:：.)\\-–]?\\s*('+REF+')\\s*$','i');
+  const headings=lines.filter(l=>headed.test(l)).length>=2;
+  const below=!headings&&content.length>1&&only.test(content[content.length-1])&&!only.test(content[0])&&!refs(content[0]).length;
   lines=lines.map(l=>below&&only.test(l)?`[${l.replace(/^[-—–~\s]+|\.$/g,'')}]`:l.replace(dash,' [$1]'));
   const weekHead=l=>{
     let m=l.match(/^(\d{1,2})\.(\d{1,2})(?![\d:])\.?\s+(.+)$/)||l.match(/^(?:제\s*)?()(\d{1,2})\s*주(?:차)?(?![가-힣])[\s.:\-–]*(.*)$/)||l.match(/^()week\s*(\d{1,2})[\s.:\-–]*(.*)$/i);
@@ -122,7 +124,7 @@ function parse(raw,perWeek=2){
   const bracket=new RegExp(`[\\[(（【]\\s*${REF}\\s*[\\])）】]`,'i');
   // Which style is the file? "text [ref]" or "ref text". The more common one wins.
   const atStart=new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'), atEnd=new RegExp(bracket.source+'\\s*$','i');
-  const trailing=lines.filter(l=>atEnd.test(l)).length>lines.filter(l=>!weekHead(l)&&atStart.test(l)).length;
+  const trailing=!headings&&lines.filter(l=>atEnd.test(l)).length>lines.filter(l=>!weekHead(l)&&atStart.test(l)).length;
   const weeks=[],courses={},found=new Map();
   let week=-1,buf='',cur=null,sec='',lastId=null,title='',before='';
   const labels=new Map(); // verse id -> [book, lesson, card title]
@@ -131,11 +133,26 @@ function parse(raw,perWeek=2){
     const id=ref.b+':'+ref.r, x=clean(text), old=found.get(id);
     lastId=id;
     if(!old)found.set(id,{id,...ref,ko:x,en:'',wk:week,sec});
-    else{if(x.length>old.ko.length){old.ko=x;old.wk=week} else if(old.wk<0)old.wk=week}
+    else{
+      if(x&&old.ko&&x.replace(/\s/g,'')!==old.ko.replace(/\s/g,''))old.warn='twice';if(x.length>old.ko.length){old.ko=x;old.wk=week} else if(old.wk<0)old.wk=week}
+    return found.get(id);
   };
-  const flush=()=>{if(cur){add(cur.ref,cur.text);cur=null}};
+  const flush=()=>{if(cur){
+    const v=add(cur.ref,cur.text);
+    // verse numbers were found but the last ones of the range were not
+    if(cur.next>cur.first&&cur.next<=cur.last)v.warn='numbers';
+    cur=null}};
+  // verse range of a single-chapter reference such as 12:1-3
+  const begin=(ref,text)=>{const m=ref.r.match(/:(\d+)(?:-(\d+))?/);cur={ref,text:'',first:+m[1],next:+m[1],last:+(m[2]||m[1])};take(text)};
+  // drop the verse number at the start of a line when it is the one expected next
+  const take=l=>{
+    const m=l.match(/^(\d{1,3})(?:\s*절)?[.)]?\s+(?=\D)/);
+    if(m&&+m[1]===cur.next&&cur.next<=cur.last){cur.next++;l=l.slice(m[0].length)}
+    cur.text+=' '+l;
+  };
   // in card files the label ends a card, so a gap inside a card does not
-  const labelled=!trailing&&lines.filter(l=>LABEL.test(l)).length>=3;
+  // the same when headings start each entry
+  const labelled=headings||(!trailing&&lines.filter(l=>LABEL.test(l)).length>=3);
   lines.forEach((l,i)=>{
     if(l[0]==='\u0001'){flush();buf='';sec=l.slice(1);return}
     const tag=!trailing&&l.match(LABEL);
@@ -143,6 +160,8 @@ function parse(raw,perWeek=2){
       const rest=l.slice(0,tag.index);if(cur&&rest)cur.text+=' '+rest;
       flush();if(lastId)labels.set(lastId,[+tag[1],+tag[2],title]);lastId=null;return;
     }
+    const hd=headings&&l.match(headed);
+    if(hd){flush();week=weeks.length;weeks.push({c:'',t:hd[1].replace(/\s+/g,'')});begin(mk([hd[2],...hd.slice(3)]),'');return}
     const h=weekHead(l);
     if(h){flush();buf='';week=weeks.length;weeks.push({c:h.c,t:h.t});return}
     const c=l.match(/^([1-9])\.\s+(\D[^\[\]]{1,40})$/);
@@ -158,8 +177,8 @@ function parse(raw,perWeek=2){
     const tail=!lead&&l.match(atEnd);
     if(tail){flush();add(mk([tail[0],...tail.slice(1)]),l.slice(0,tail.index));return}
     if(all.length>1&&!clean(l.replace(new RegExp(REF,'gi'),'').replace(/[,;/·|]/g,''))){flush();all.forEach(m=>add(mk(m),''))}
-    else if(lead){flush();title=before;cur={ref:mk(lead),text:l.slice(lead[0].length)}}
-    else if(cur)cur.text+=' '+l;
+    else if(lead){flush();title=before;begin(mk(lead),l.slice(lead[0].length))}
+    else if(cur)take(l);
     else if(all.length===1&&all[0].index+all[0][0].length===l.length)add(mk(all[0]),l.slice(0,all[0].index));
     if(!lead&&!cur)before=l;
   });
