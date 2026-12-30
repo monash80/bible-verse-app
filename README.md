@@ -11,3 +11,7 @@ A free GitHub account needs the repository to be public.
 
 - iPhone: open the link in Safari → Share → Add to Home Screen
 - Android: open in Chrome → ⋮ → Add to Home screen / Install app
+
+## 성경암송v2 (`v2/`)
+
+The same flashcard app, with verses read from a PDF, Word (.docx) or text file that the user uploads. The file is read on the device. English text comes from the ESV API with each user's own key.

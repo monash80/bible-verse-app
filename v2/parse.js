@@ -1,0 +1,156 @@
+// Turns the text of an uploaded file into weeks and verses. Works in the browser and in Node.
+(function(root){
+// Korean name | Korean short | English name | other English spellings
+const BOOKS=`창세기|창|Genesis|Gen;Gn
+출애굽기|출|Exodus|Exod;Exo;Ex
+레위기|레|Leviticus|Lev
+민수기|민|Numbers|Num
+신명기|신|Deuteronomy|Deut;Dt
+여호수아|수|Joshua|Josh
+사사기|삿|Judges|Judg
+룻기|룻|Ruth|
+사무엘상|삼상|1 Samuel|1 Sam
+사무엘하|삼하|2 Samuel|2 Sam
+열왕기상|왕상|1 Kings|1 Kgs;1 Ki
+열왕기하|왕하|2 Kings|2 Kgs;2 Ki
+역대상|대상|1 Chronicles|1 Chron;1 Chr
+역대하|대하|2 Chronicles|2 Chron;2 Chr
+에스라|스|Ezra|
+느헤미야|느|Nehemiah|Neh
+에스더|에|Esther|Esth
+욥기|욥|Job|
+시편|시|Psalms|Psalm;Psa;Ps
+잠언|잠|Proverbs|Prov;Pro
+전도서|전|Ecclesiastes|Eccles;Eccl
+아가|아|Song of Solomon|Song of Songs
+이사야|사|Isaiah|Isa
+예레미야|렘|Jeremiah|Jer
+예레미야애가|애|Lamentations|Lam
+에스겔|겔|Ezekiel|Ezek
+다니엘|단|Daniel|Dan
+호세아|호|Hosea|Hos
+요엘|욜|Joel|
+아모스|암|Amos|
+오바댜|옵|Obadiah|Obad
+요나|욘|Jonah|
+미가|미|Micah|Mic
+나훔|나|Nahum|Nah
+하박국|합|Habakkuk|Hab
+스바냐|습|Zephaniah|Zeph
+학개|학|Haggai|Hag
+스가랴|슥|Zechariah|Zech
+말라기|말|Malachi|Mal
+마태복음|마|Matthew|Matt;Mt
+마가복음|막|Mark|Mk
+누가복음|눅|Luke|Lk
+요한복음|요|John|Jn
+사도행전|행|Acts|
+로마서|롬|Romans|Rom
+고린도전서|고전|1 Corinthians|1 Cor
+고린도후서|고후|2 Corinthians|2 Cor
+갈라디아서|갈|Galatians|Gal
+에베소서|엡|Ephesians|Eph
+빌립보서|빌|Philippians|Phil
+골로새서|골|Colossians|Col
+데살로니가전서|살전|1 Thessalonians|1 Thess
+데살로니가후서|살후|2 Thessalonians|2 Thess
+디모데전서|딤전|1 Timothy|1 Tim
+디모데후서|딤후|2 Timothy|2 Tim
+디도서|딛|Titus|
+빌레몬서|몬|Philemon|Phlm
+히브리서|히|Hebrews|Heb
+야고보서|약|James|Jas
+베드로전서|벧전|1 Peter|1 Pet
+베드로후서|벧후|2 Peter|2 Pet
+요한일서|요일|1 John|1 Jn
+요한이서|요이|2 John|2 Jn
+요한삼서|요삼|3 John|3 Jn
+유다서|유|Jude|
+요한계시록|계|Revelation|Rev`.split('\n').map(l=>{const [ko,sh,en,alt]=l.split('|');return{ko,sh,en,alt:alt?alt.split(';'):[]}});
+const key=s=>s.toLowerCase().replace(/[\s.]/g,'');
+const BY={};
+BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt].forEach(n=>BY[key(n)]=i));
+const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt]).sort((a,b)=>b.length-a.length)
+  .map(n=>n.replace(/^([123]) /,'$1\\s*').replace(/ /g,'\\s+'));
+// group 1 book, 2 chapter, 3 verse, 4 last verse, 5 half-verse letter
+const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장)\\s*(\\d{1,3})(?:\\s*(?:[-~–—]|절에서)\\s*(\\d{1,3}))?([ab](?![A-Za-z]))?(?:\\s*절)?`;
+const mk=m=>({b:BY[key(m[1])],r:`${+m[2]}:${+m[3]}${m[4]?'-'+ +m[4]:''}${m[5]?m[5].toLowerCase():''}`});
+const oneRef=s=>{const m=String(s).trim().match(new RegExp('^'+REF+'$','i'));return m?mk(m):null};
+const refs=s=>[...s.matchAll(new RegExp(REF,'gi'))];
+const clean=s=>s.replace(/\s+/g,' ').replace(/^\s*(?:\d{1,3}\s*[.)]|[•·▪○●\-–*])\s*/,'').replace(/^["“](.*)["”]$/,'$1').replace(/^[\s:|\-–—]+|[\s:|\-–—]+$/g,'').trim();
+
+function parse(raw,perWeek=2){
+  let lines=raw.replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ').split(/\r?\n|\f/).map(l=>l.trim());
+  // page numbers and running page headers
+  const seen={};lines.forEach(l=>seen[l]=(seen[l]||0)+1);
+  lines=lines.filter(l=>!/^-?\s*\d{1,4}\s*-?$/.test(l)&&!(l&&seen[l]>=3&&l.length<40&&!refs(l).length));
+  const weekHead=l=>{
+    let m=l.match(/^(\d{1,2})\.(\d{1,2})(?![\d:])\.?\s+(.+)$/)||l.match(/^(?:제\s*)?()(\d{1,2})\s*주(?:차)?(?![가-힣])[\s.:\-–]*(.*)$/)||l.match(/^()week\s*(\d{1,2})[\s.:\-–]*(.*)$/i);
+    if(!m)return null;
+    const r=refs(m[3]); const t=(r.length?m[3].slice(0,r[0].index):m[3]).replace(/[\s:|\-–]+$/,'').trim();
+    return {c:m[1],t:t||`${+m[2]}주`,rest:r.length?m[3].slice(r[0].index):''};
+  };
+  const bracket=new RegExp(`[\\[(（【]\\s*${REF}\\s*[\\])）】]`,'i');
+  // Which style is the file? "text [ref]" or "ref text". The more common one wins.
+  const atStart=new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'), atEnd=new RegExp(bracket.source+'\\s*$','i');
+  const trailing=lines.filter(l=>atEnd.test(l)).length>lines.filter(l=>!weekHead(l)&&atStart.test(l)).length;
+  const weeks=[],courses={},found=new Map();
+  let week=-1,buf='',cur=null;
+  const add=(ref,text)=>{
+    const id=ref.b+':'+ref.r, x=clean(text), old=found.get(id);
+    if(!old)found.set(id,{id,...ref,ko:x,en:'',wk:week});
+    else{if(x.length>old.ko.length){old.ko=x;old.wk=week} else if(old.wk<0)old.wk=week}
+  };
+  const flush=()=>{if(cur){add(cur.ref,cur.text);cur=null}};
+  lines.forEach((l,i)=>{
+    const h=weekHead(l);
+    if(h){flush();buf='';week=weeks.length;weeks.push({c:h.c,t:h.t});return}
+    const c=l.match(/^([1-9])\.\s+(\D[^\[\]]{1,40})$/);
+    if(c&&weekHead(lines.slice(i+1).find(x=>x)||'')?.c===c[1]){flush();buf='';courses[c[1]]=c[2].trim();return}
+    if(trailing){
+      if(/^\d{1,3}\s*[.)]\s/.test(l))buf='';
+      buf+=' '+l;
+      let m;while((m=buf.match(bracket))){const before=buf.slice(0,m.index);if(clean(before))add(mk([m[0],...m.slice(1)]),before);buf=buf.slice(m.index+m[0].length)}
+      return;
+    }
+    if(!l){if(cur&&clean(cur.text))flush();return}
+    const all=refs(l), lead=l.match(new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'));
+    const tail=!lead&&l.match(atEnd);
+    if(tail){flush();add(mk([tail[0],...tail.slice(1)]),l.slice(0,tail.index));return}
+    if(all.length>1&&!clean(l.replace(new RegExp(REF,'gi'),'').replace(/[,;/·|]/g,''))){flush();all.forEach(m=>add(mk(m),''))}
+    else if(lead){flush();cur={ref:mk(lead),text:l.slice(lead[0].length)}}
+    else if(cur)cur.text+=' '+l;
+    else if(all.length===1&&all[0].index+all[0][0].length===l.length)add(mk(all[0]),l.slice(0,all[0].index));
+  });
+  flush();
+  return group([...found.values()],weeks,courses,perWeek);
+}
+// Use the file's week headings if it has them, otherwise N verses a week.
+function group(verses,weeks,courses,perWeek){
+  if(!weeks.length||verses.some(v=>v.wk<0)){
+    verses.forEach((v,i)=>v.wk=Math.floor(i/perWeek));
+    return {courses:[''],weeks:Array.from({length:Math.ceil(verses.length/perWeek)},()=>({c:0,t:''})),verses};
+  }
+  const used=[...new Set(verses.map(v=>v.wk))].sort((a,b)=>a-b);
+  const cs=[...new Set(used.map(i=>weeks[i].c))];
+  verses.forEach(v=>v.wk=used.indexOf(v.wk));
+  verses.sort((a,b)=>a.wk-b.wk);
+  return {courses:cs.map(c=>courses[c]||''),weeks:used.map(i=>({c:cs.indexOf(weeks[i].c),t:weeks[i].t})),verses};
+}
+// Rebuild lines from the positioned text pieces of a PDF page.
+function pdfLines(items){
+  const rows=[];
+  for(const it of items){
+    if(!it.str)continue;
+    const y=it.transform[5],x=it.transform[4],h=it.height||Math.abs(it.transform[3])||10;
+    let row=rows.find(r=>Math.abs(r.y-y)<h*.5);
+    if(!row)rows.push(row={y,parts:[]});
+    row.parts.push({x,w:it.width,h,s:it.str});
+  }
+  return rows.sort((a,b)=>b.y-a.y).map(r=>{let out='',end=null;
+    for(const p of r.parts.sort((a,b)=>a.x-b.x)){if(end!==null){const g=p.x-end;if(g>p.h*1.5)out+='   ';else if(g>p.h*.18&&!/\s$/.test(out))out+=' '}out+=p.s;end=p.x+p.w}
+    return out}).join('\n');
+}
+const api={BOOKS,parse,oneRef,pdfLines};
+if(typeof module!=='undefined')module.exports=api;else root.Verses=api;
+})(this);
