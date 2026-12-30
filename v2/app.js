@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='v2.6';
+const VERSION='v2.7';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -25,6 +25,11 @@ welcome:'Upload a PDF or Word file of Bible verses to make your own memory cards
 spaced:'This file has a space between every character, so they were joined. The original word spacing is not in the file: please add it below.',ocrCheck:'Text was recognised from a picture or scan. Words and reference numbers may be wrong: compare with the original.',private:'The file is read on this phone and is not sent anywhere.',per:'For files without week headings:',perUnit:'verses a week',reading:'Reading the file…',found:(n,w)=>`${n} verses, ${w} weeks`,checkIt:'Check and correct them, then save.',save:'Save and start',cancel:'Cancel',del:'Delete',add:'Add a verse',refL:'Reference (e.g. John 3:16)',edit:'Edit verses',newFile:'Upload a new file',clear:'Delete all uploaded verses',
 nothing:'No verses found. Check that references like “John 3:16” appear. Take photos straight and in good light.',badFile:'Could not open the file. Save .hwp, .doc, .ppt or .xls as .hwpx, .docx, .pptx, .xlsx or PDF. Split scanned PDFs over 400 pages.',badRef:n=>`Reference ${n} is not recognised.`,tooMany:`You can store up to ${MAX} verses.`,full:'Not enough storage space.',missing:n=>`${n} verses have no text.`,
 install:'Add to Home Screen',installHow:'iPhone: in Safari, Share → Add to Home Screen<br>Android: in Chrome, ⋮ → Add to Home screen or Install app<br>Opened in KakaoTalk? Switch to Safari or Chrome first.'}};
+// English needs the owner's own ESV key, so people without one never see it.
+// To set a key on a device: tap the version number on the file tab five times.
+let setup=false, taps=0;
+const canEn=()=>setup||!!load(KK,'');
+if(!canEn())S.lang='ko';
 const t=()=>T[S.lang];
 const en=()=>S.lang==='en';
 
@@ -82,7 +87,7 @@ async function fetchEsv(){
       busy=`Fetching ESV text… ${i+1} / ${todo.length}`;render();
       const v=todo[i], q=encodeURIComponent(`${Verses.BOOKS[v.b].en} ${v.r.replace(/[ab상하]$/,'')}`);
       const res=await fetch(`https://api.esv.org/v3/passage/text/?q=${q}&${off}`,{headers:{Authorization:'Token '+key}});
-      if(res.status===401||res.status===403){store(KK,'');throw new Error('The ESV API did not accept this key. Please enter it again.')}
+      if(res.status===401||res.status===403){setup=true;store(KK,'');throw new Error('The ESV API did not accept this key. Please enter it again.')}
       if(res.status===429)throw new Error('Too many requests. Wait a while, then try again.');
       if(!res.ok)throw new Error(`The ESV API returned an error (${res.status}).`);
       const p=(await res.json()).passages||[];
@@ -104,7 +109,7 @@ function esvPanel(){
 const esvNotice=()=>en()&&lib?'<p class="sub">Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. <a href="https://www.esv.org" target="_blank" rel="noopener">www.esv.org</a></p>':'';
 
 /* ---------- screens ---------- */
-const langBar=()=>`<div class="lang">${[['ko','한국어'],['en','English']].map(([k,l])=>`<button data-a="lang" data-v="${k}" aria-pressed="${S.lang===k}">${l}</button>`).join('')}</div>`;
+const langBar=()=>!canEn()?'':`<div class="lang">${[['ko','한국어'],['en','English']].map(([k,l])=>`<button data-a="lang" data-v="${k}" aria-pressed="${S.lang===k}">${l}</button>`).join('')}</div>`;
 const installHint=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':`<h2>${t().install}</h2><div class="box sub">${t().installHow}</div>`;
 function home(){
   if(!lib)return `${langBar()}<h1>${t().title}</h1><div class="box"><p>${t().welcome}</p><div class="row"><button class="pri" data-a="tab" data-v="file">${t().newFile}</button></div></div>${installHint()}`;
@@ -171,7 +176,7 @@ function file(){
   if(draft)return `<h1>${t().found(draft.verses.length,draft.weeks.length)}</h1><p class="${bad?'err':'sub'}" role="status">${bad?t().doubtful(bad):t().noDoubt}</p><p class="sub">${t().checkIt}</p>${draft.spaced?`<p class="err">${t().spaced}</p>`:''}${draft.ocr?`<p class="err">${t().ocrCheck}</p>`:''}${msg}
   ${draft.verses.map((v,i)=>`<div class="box entry"><div class="row"><input data-f="r" data-i="${i}" value="${esc(v.label)}" aria-label="${t().refL}" placeholder="${t().refL}"><button class="fit" data-a="del" data-v="${i}">${t().del}</button></div><textarea data-f="ko" data-i="${i}" aria-label="${t().input}">${esc(v.ko)}</textarea>${why[i].map(w=>`<p class="err">⚠ ${t().doubt[w]}</p>`).join('')}</div>`).join('')}
   <div class="row"><button data-a="add">${t().add}</button></div><div class="row" style="margin-top:8px"><button data-a="cancel">${t().cancel}</button><button class="pri" data-a="savelib">${t().save}</button></div>`;
-  return `${langBar()}<h1>${t().file}</h1><div class="box"><label class="file"><input type="file" id="file" multiple><span id="busy" role="status">${busy?esc(busy):t().upload}</span></label><p class="sub">${t().private} (${VERSION})</p>
+  return `${langBar()}<h1>${t().file}</h1><div class="box"><label class="file"><input type="file" id="file" multiple><span id="busy" role="status">${busy?esc(busy):t().upload}</span></label><p class="sub">${t().private} <span data-a="ver">(${VERSION})</span></p>
   <label class="row sub"><span>${t().per}</span><input id="per" class="fit" type="number" min="1" max="20" value="${S.per}" style="width:5rem"><span class="fit">${t().perUnit}</span></label>${msg}<details><summary class="sub" style="padding:10px 0;cursor:pointer">${t().pasteL}</summary><textarea id="paste" aria-label="${t().pasteL}"></textarea><div class="row" style="margin-top:8px"><button data-a="paste">${t().pasteGo}</button></div></details></div>
   ${lib?`<div class="box"><b>${esc(lib.title)}</b><div class="sub">${t().found(lib.verses.length,lib.weeks.length)}</div>${lib.verses.some(v=>!v.ko)?`<p class="err">${t().missing(lib.verses.filter(v=>!v.ko).length)}</p>`:''}<div class="row" style="margin-top:8px"><button data-a="edit">${t().edit}</button></div><div class="row" style="margin-top:8px"><button data-a="clear">${wipeArmed==='clear'?t().sure:t().clear}</button></div></div>`:''}`;
 }
@@ -355,7 +360,8 @@ document.addEventListener('click',e=>{
   else if(a==='lang'){S.lang=x;save();note='';reset();render();if(en())fetchEsv()}
   else if(a==='key'){const k=document.getElementById('key').value.trim().replace(/^Token\s+/i,'');if(k){store(KK,k);note='';fetchEsv()}}
   else if(a==='fetch')fetchEsv();
-  else if(a==='forget'){store(KK,'');note='';render()}
+  else if(a==='ver'){if(++taps>=5){taps=0;setup=true;render()}}
+  else if(a==='forget'){setup=true;store(KK,'');note='';render()}
   else if(a==='wk'){S.week=curWeek()+ +x;S.set=today();save();deck=[];render()}
   else if(a==='scope'){S.scope=x;save();start(lib.verses.filter(scopeFn(x)));scrollTo(0,0)}
   else if(a==='mode'){S.mode=x;save();reset();render()}
