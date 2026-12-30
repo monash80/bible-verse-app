@@ -69,8 +69,9 @@ const BOOKS=`창세기|창|Genesis|Gen;Gn
 요한계시록|계|Revelation|Rev`.split('\n').map(l=>{const [ko,sh,en,alt]=l.split('|');return{ko,sh,en,alt:alt?alt.split(';'):[]}});
 const key=s=>s.toLowerCase().replace(/[\s.]/g,'');
 const BY={};
-BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt].forEach(n=>BY[key(n)]=i));
-const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt]).sort((a,b)=>b.length-a.length)
+BOOKS.forEach(b=>{b.more=b.ko.endsWith('서')?[]:[b.ko+'서'];if(b.sh==='수')b.more.push('여호수아기')});
+BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt,...b.more].forEach(n=>BY[key(n)]=i));
+const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt,...b.more]).sort((a,b)=>b.length-a.length)
   .map(n=>n.replace(/^([123]) /,'$1\\s*').replace(/ /g,'\\s+'));
 // group 1 book, 2 chapter, 3 verse, 4 last verse, 5 half-verse letter
 const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z]))?(?:\\s*절)?`;
@@ -103,10 +104,13 @@ function parse(raw,perWeek=2){
   lines=lines.filter(l=>!/^-?\s*\d{1,4}\s*-?$/.test(l)&&!(l&&seen[l]>=3&&l.length<40&&!refs(l).length));
   const stem=l=>{const m=!refs(l).length&&l.match(/^(\D{2,30}?)\s*#?\d{1,3}$/);return m?m[1]:null};
   const stems={};lines.forEach(l=>{const s=stem(l);if(s)stems[s]=(stems[s]||0)+1});
-  lines=lines.map(l=>stems[stem(l)]>=3?'\u0001':l);
+  // A title is one that repeats, or one that carries on the numbering (141, 142, ...).
+  let last=null;
+  lines=lines.map(l=>{const s=stem(l);if(!s)return l;const n=+l.match(/\d+$/)[0];
+    if(stems[s]>=3||(last!==null&&n>last&&n<=last+3)){last=n;return '\u0001'+s.trim()}return l});
   // references written after the text without brackets: "... - 요 3:16", or on the line below
   const only=new RegExp('^[-—–~\\s]*'+REF+'\\.?$','i'), dash=new RegExp('\\s[-—–]\\s*('+REF+')\\.?$','i');
-  const content=lines.filter(l=>l&&l!=='\u0001');
+  const content=lines.filter(l=>l&&l[0]!=='\u0001');
   const below=content.length>1&&only.test(content[content.length-1])&&!only.test(content[0])&&!refs(content[0]).length;
   lines=lines.map(l=>below&&only.test(l)?`[${l.replace(/^[-—–~\s]+|\.$/g,'')}]`:l.replace(dash,' [$1]'));
   const weekHead=l=>{
@@ -120,15 +124,15 @@ function parse(raw,perWeek=2){
   const atStart=new RegExp('^(?:\\d{1,3}\\s*[.)]\\s*|[•·▪○●\\-*]\\s*)?'+REF,'i'), atEnd=new RegExp(bracket.source+'\\s*$','i');
   const trailing=lines.filter(l=>atEnd.test(l)).length>lines.filter(l=>!weekHead(l)&&atStart.test(l)).length;
   const weeks=[],courses={},found=new Map();
-  let week=-1,buf='',cur=null;
+  let week=-1,buf='',cur=null,sec='';
   const add=(ref,text)=>{
     const id=ref.b+':'+ref.r, x=clean(text), old=found.get(id);
-    if(!old)found.set(id,{id,...ref,ko:x,en:'',wk:week});
+    if(!old)found.set(id,{id,...ref,ko:x,en:'',wk:week,sec});
     else{if(x.length>old.ko.length){old.ko=x;old.wk=week} else if(old.wk<0)old.wk=week}
   };
   const flush=()=>{if(cur){add(cur.ref,cur.text);cur=null}};
   lines.forEach((l,i)=>{
-    if(l==='\u0001'){flush();buf='';return}
+    if(l[0]==='\u0001'){flush();buf='';sec=l.slice(1);return}
     const h=weekHead(l);
     if(h){flush();buf='';week=weeks.length;weeks.push({c:h.c,t:h.t});return}
     const c=l.match(/^([1-9])\.\s+(\D[^\[\]]{1,40})$/);
@@ -154,9 +158,13 @@ function parse(raw,perWeek=2){
 // Use the file's week headings if it has them, otherwise N verses a week.
 function group(verses,weeks,courses,perWeek){
   if(!weeks.length||verses.some(v=>v.wk<0)){
-    verses.forEach((v,i)=>v.wk=Math.floor(i/perWeek));
-    return {courses:[''],weeks:Array.from({length:Math.ceil(verses.length/perWeek)},()=>({c:0,t:''})),verses};
+    const names=[...new Set(verses.map(v=>v.sec))], out=[];
+    let n=perWeek, at=null;
+    verses.forEach(v=>{const c=names.indexOf(v.sec);if(n>=perWeek||c!==at){out.push({c,t:''});n=0;at=c}v.wk=out.length-1;n++;delete v.sec});
+    verses.sort((a,b)=>a.wk-b.wk);
+    return {courses:names,weeks:out,verses};
   }
+  verses.forEach(v=>delete v.sec);
   const used=[...new Set(verses.map(v=>v.wk))].sort((a,b)=>a-b);
   const cs=[...new Set(used.map(i=>weeks[i].c))];
   verses.forEach(v=>v.wk=used.indexOf(v.wk));

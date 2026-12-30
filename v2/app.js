@@ -1,4 +1,5 @@
 'use strict';
+const VERSION='v2.4';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -12,15 +13,15 @@ let draft=null, note='', busy='', wipeArmed='';
 const T={
 ko:{title:'성경암송v2',week:'이번 주',start:'이번 주 암송 시작',prev:'이전 주',next:'다음 주',auto:'‹ › 로 현재 주를 맞추면 7일마다 다음 주로 넘어갑니다.',memo:'외운 말씀',due:'복습할 것',sofar:'지금까지 복습',groups:'과정별',all:'전체',wk:n=>`${n}주`,course:n=>`${n}과정`,
 ref:'장절 → 말씀',text:'말씀 → 장절',first:'첫 글자',blank:'빈칸',type:'직접 쓰기',flipHint:'카드를 눌러 뒤집기',flip:'뒤집기',listen:'🔊 듣기',again:'다시 볼게요',got:'외웠어요',shuffle:'순서 섞기',prevC:'이전 카드',nextC:'다음 카드',gap:'빈칸 보기',well:'수고하셨습니다 🙌',count:n=>`${n}개의 말씀을 암송했습니다.`,redo:'다시 하기',home:'홈',cards:'카드',list:'목록',file:'파일',match:'% 일치',retype:'다시 쓰기',input:'말씀 입력',ph:'말씀을 적어 보세요',check:'확인',listT:'암송 목록',wipe:'암송 기록 지우기',sure:'한 번 더 누르면 지워집니다',none:'(본문 없음)',
-welcome:'성경 구절이 담긴 PDF나 Word 파일을 올려 나만의 암송 카드를 만드세요.',upload:'파일 선택 (PDF, Word, 한글 hwpx, 엑셀, PPT, 사진 등)',pasted:'붙여넣은 글',pasteL:'또는 글을 붙여넣기',pasteGo:'구절 찾기',ocr:(p,n,x)=>`글자 인식 중… ${p}/${n} (${x}%)`,
-spaced:'이 파일은 글자마다 띄어져 있어 모두 붙였습니다. 원래의 띄어쓰기는 파일에 없으니, 아래 본문에 띄어쓰기를 넣어 주세요.',ocrCheck:'사진이나 스캔에서 글자를 인식했습니다. 틀린 글자가 있을 수 있으니 원본과 비교해 주세요.',private:'파일은 이 휴대폰 안에서만 읽으며 어디에도 전송되지 않습니다.',per:'주 제목이 없는 파일: 한 주에',perUnit:'절',reading:'파일을 읽는 중…',found:(n,w)=>`${n}개 구절, ${w}주`,checkIt:'내용을 확인하고 고친 뒤 저장하세요.',save:'저장하고 시작',cancel:'취소',del:'삭제',add:'구절 추가',refL:'장절 (예: 요 3:16)',edit:'구절 고치기',newFile:'새 파일 올리기',clear:'올린 구절 모두 지우기',
-nothing:'구절을 찾지 못했습니다. “요 3:16”이나 “요한복음 3장 16절”처럼 장절이 적혀 있는지 확인하세요. 사진은 밝고 반듯하게 찍어 주세요.',badFile:'파일을 열 수 없습니다. .hwp, .doc, .ppt, .xls는 .hwpx, .docx, .pptx, .xlsx나 PDF로 저장해 주세요. 30쪽이 넘는 스캔 PDF는 나누어 올려 주세요.',badRef:n=>`${n}번째 장절을 알 수 없습니다.`,tooMany:`최대 ${MAX}절까지 저장할 수 있습니다.`,full:'저장 공간이 부족합니다.',missing:n=>`본문이 없는 구절 ${n}개가 있습니다.`,
+welcome:'성경 구절이 담긴 PDF나 Word 파일을 올려 나만의 암송 카드를 만드세요.',upload:'파일 선택 (PDF, Word, 한글 hwpx, 엑셀, PPT, 사진 등)',pasted:'붙여넣은 글',pasteL:'또는 글을 붙여넣기',pasteGo:'구절 찾기',ocr:(p,n,x)=>`글자 인식 중… ${p}/${n}쪽. 화면을 켜 두세요.`,
+spaced:'이 파일은 글자마다 띄어져 있어 모두 붙였습니다. 원래의 띄어쓰기는 파일에 없으니, 아래 본문에 띄어쓰기를 넣어 주세요.',ocrCheck:'사진이나 스캔에서 글자를 인식했습니다. 글자나 장절 숫자가 틀릴 수 있으니 원본과 비교해 주세요.',private:'파일은 이 휴대폰 안에서만 읽으며 어디에도 전송되지 않습니다.',per:'주 제목이 없는 파일: 한 주에',perUnit:'절',reading:'파일을 읽는 중…',found:(n,w)=>`${n}개 구절, ${w}주`,checkIt:'내용을 확인하고 고친 뒤 저장하세요.',save:'저장하고 시작',cancel:'취소',del:'삭제',add:'구절 추가',refL:'장절 (예: 요 3:16)',edit:'구절 고치기',newFile:'새 파일 올리기',clear:'올린 구절 모두 지우기',
+nothing:'구절을 찾지 못했습니다. “요 3:16”이나 “요한복음 3장 16절”처럼 장절이 적혀 있는지 확인하세요. 사진은 밝고 반듯하게 찍어 주세요.',badFile:'파일을 열 수 없습니다. .hwp, .doc, .ppt, .xls는 .hwpx, .docx, .pptx, .xlsx나 PDF로 저장해 주세요. 400쪽이 넘는 스캔 PDF는 나누어 올려 주세요.',badRef:n=>`${n}번째 장절을 알 수 없습니다.`,tooMany:`최대 ${MAX}절까지 저장할 수 있습니다.`,full:'저장 공간이 부족합니다.',missing:n=>`본문이 없는 구절 ${n}개가 있습니다.`,
 install:'홈 화면에 추가',installHow:'iPhone: Safari에서 공유 → ‘홈 화면에 추가’<br>Android: Chrome에서 ⋮ → ‘홈 화면에 추가’ 또는 ‘앱 설치’<br>카카오톡에서 열었다면 먼저 Safari나 Chrome으로 여세요.'},
 en:{title:'성경암송v2',week:'This week',start:'Start this week',prev:'Previous week',next:'Next week',auto:'Set your week with ‹ ›. It moves on every 7 days.',memo:'Memorised',due:'Due',sofar:'Review so far',groups:'By course',all:'All',wk:n=>`Week ${n}`,course:n=>`Course ${n}`,
 ref:'Ref → Verse',text:'Verse → Ref',first:'First letters',blank:'Blanks',type:'Type it',flipHint:'Tap the card to flip',flip:'Flip',listen:'🔊 Listen',again:'Again later',got:'Got it',shuffle:'Shuffle',prevC:'Previous card',nextC:'Next card',gap:'Show word',well:'Well done 🙌',count:n=>`Verses recited: ${n}`,redo:'Again',home:'Home',cards:'Cards',list:'List',file:'File',match:'% match',retype:'Try again',input:'Type the verse',ph:'Write the verse',check:'Check',listT:'All verses',wipe:'Clear my progress',sure:'Tap again to erase',none:'(no text)',
-welcome:'Upload a PDF or Word file of Bible verses to make your own memory cards.',upload:'Choose a file (PDF, Word, hwpx, Excel, PowerPoint, photo…)',pasted:'Pasted text',pasteL:'Or paste text',pasteGo:'Find verses',ocr:(p,n,x)=>`Recognising text… ${p}/${n} (${x}%)`,
-spaced:'This file has a space between every character, so they were joined. The original word spacing is not in the file: please add it below.',ocrCheck:'Text was recognised from a picture or scan and may contain mistakes. Compare it with the original.',private:'The file is read on this phone and is not sent anywhere.',per:'For files without week headings:',perUnit:'verses a week',reading:'Reading the file…',found:(n,w)=>`${n} verses, ${w} weeks`,checkIt:'Check and correct them, then save.',save:'Save and start',cancel:'Cancel',del:'Delete',add:'Add a verse',refL:'Reference (e.g. John 3:16)',edit:'Edit verses',newFile:'Upload a new file',clear:'Delete all uploaded verses',
-nothing:'No verses found. Check that references like “John 3:16” appear. Take photos straight and in good light.',badFile:'Could not open the file. Save .hwp, .doc, .ppt or .xls as .hwpx, .docx, .pptx, .xlsx or PDF. Split scanned PDFs over 30 pages.',badRef:n=>`Reference ${n} is not recognised.`,tooMany:`You can store up to ${MAX} verses.`,full:'Not enough storage space.',missing:n=>`${n} verses have no text.`,
+welcome:'Upload a PDF or Word file of Bible verses to make your own memory cards.',upload:'Choose a file (PDF, Word, hwpx, Excel, PowerPoint, photo…)',pasted:'Pasted text',pasteL:'Or paste text',pasteGo:'Find verses',ocr:(p,n,x)=>`Recognising text… page ${p}/${n}. Keep the screen on.`,
+spaced:'This file has a space between every character, so they were joined. The original word spacing is not in the file: please add it below.',ocrCheck:'Text was recognised from a picture or scan. Words and reference numbers may be wrong: compare with the original.',private:'The file is read on this phone and is not sent anywhere.',per:'For files without week headings:',perUnit:'verses a week',reading:'Reading the file…',found:(n,w)=>`${n} verses, ${w} weeks`,checkIt:'Check and correct them, then save.',save:'Save and start',cancel:'Cancel',del:'Delete',add:'Add a verse',refL:'Reference (e.g. John 3:16)',edit:'Edit verses',newFile:'Upload a new file',clear:'Delete all uploaded verses',
+nothing:'No verses found. Check that references like “John 3:16” appear. Take photos straight and in good light.',badFile:'Could not open the file. Save .hwp, .doc, .ppt or .xls as .hwpx, .docx, .pptx, .xlsx or PDF. Split scanned PDFs over 400 pages.',badRef:n=>`Reference ${n} is not recognised.`,tooMany:`You can store up to ${MAX} verses.`,full:'Not enough storage space.',missing:n=>`${n} verses have no text.`,
 install:'Add to Home Screen',installHow:'iPhone: in Safari, Share → Add to Home Screen<br>Android: in Chrome, ⋮ → Add to Home screen or Install app<br>Opened in KakaoTalk? Switch to Safari or Chrome first.'}};
 const t=()=>T[S.lang];
 const en=()=>S.lang==='en';
@@ -167,7 +168,7 @@ function file(){
   if(draft)return `<h1>${t().found(draft.verses.length,draft.weeks.length)}</h1><p class="sub">${t().checkIt}</p>${draft.spaced?`<p class="err">${t().spaced}</p>`:''}${draft.ocr?`<p class="err">${t().ocrCheck}</p>`:''}${msg}
   ${draft.verses.map((v,i)=>`<div class="box entry"><div class="row"><input data-f="r" data-i="${i}" value="${esc(v.label)}" aria-label="${t().refL}" placeholder="${t().refL}"><button class="fit" data-a="del" data-v="${i}">${t().del}</button></div><textarea data-f="ko" data-i="${i}" aria-label="${t().input}">${esc(v.ko)}</textarea></div>`).join('')}
   <div class="row"><button data-a="add">${t().add}</button></div><div class="row" style="margin-top:8px"><button data-a="cancel">${t().cancel}</button><button class="pri" data-a="savelib">${t().save}</button></div>`;
-  return `${langBar()}<h1>${t().file}</h1><div class="box"><label class="file"><input type="file" id="file" multiple><span id="busy" role="status">${busy?esc(busy):t().upload}</span></label><p class="sub">${t().private}</p>
+  return `${langBar()}<h1>${t().file}</h1><div class="box"><label class="file"><input type="file" id="file" multiple><span id="busy" role="status">${busy?esc(busy):t().upload}</span></label><p class="sub">${t().private} (${VERSION})</p>
   <label class="row sub"><span>${t().per}</span><input id="per" class="fit" type="number" min="1" max="20" value="${S.per}" style="width:5rem"><span class="fit">${t().perUnit}</span></label>${msg}<details><summary class="sub" style="padding:10px 0;cursor:pointer">${t().pasteL}</summary><textarea id="paste" aria-label="${t().pasteL}"></textarea><div class="row" style="margin-top:8px"><button data-a="paste">${t().pasteGo}</button></div></details></div>
   ${lib?`<div class="box"><b>${esc(lib.title)}</b><div class="sub">${t().found(lib.verses.length,lib.weeks.length)}</div>${lib.verses.some(v=>!v.ko)?`<p class="err">${t().missing(lib.verses.filter(v=>!v.ko).length)}</p>`:''}<div class="row" style="margin-top:8px"><button data-a="edit">${t().edit}</button></div><div class="row" style="margin-top:8px"><button data-a="clear">${wipeArmed==='clear'?t().sure:t().clear}</button></div></div>`:''}`;
 }
@@ -211,19 +212,53 @@ function plainText(buf){
   if(u[0]===255&&u[1]===254)return new TextDecoder('utf-16le').decode(u);
   try{return new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){return new TextDecoder('euc-kr').decode(u)}
 }
+// The newer engine reads Korean words well but often misreads the numbers in a reference.
+// The older engine is reliable on numbers, so it reads each reference line a second time.
+async function fixNumbers(data,image,reader){
+  let text=data.text;
+  // Drop a card or page heading such as "... 94": a short numbered line set well apart at the top.
+  const [head,next]=data.lines;
+  if(next&&head.text.trim().length<25&&/[\d\/]\s*$/.test(head.text)&&!/[장편]|:/.test(head.text)&&next.bbox.y0-head.bbox.y1>head.bbox.y1-head.bbox.y0)text=text.replace(head.text.trim(),'');
+  for(const line of data.lines){
+    const old=line.text.trim(), at=old.search(/\d+\s*[장편]/);
+    if(at<0||old.length>40)continue;
+    const {x0,y0,x1,y1}=line.bbox, k=80/(y1-y0), crop=canvas((x1-x0)*k+80,140), g=crop.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,crop.width,crop.height);g.drawImage(image,x0,y0,x1-x0,y1-y0,40,30,(x1-x0)*k,80);
+    const again=(await reader.recognize(crop)).data.text.replace(/끄/g,'11').replace(/펀/g,'편').replace(/_/g,'-').replace(/〉/g,')').replace(/질/g,'절').trim();
+    // Use the whole second reading if it is a real reference, otherwise just its numbers.
+    const bare=again.replace(/^[(（\[\s]+|[)）\]\s.,]+$/g,''), digits=again.match(/\d+\s*[장편]\s*\d+.*$/);
+    if(Verses.oneRef(bare))text=text.replace(old,()=>`(${bare})`);
+    else if(digits)text=text.replace(old,()=>old.slice(0,at)+digits[0]);
+  }
+  return text;
+}
 /* Text recognition for photos, screenshots and scanned pages. Runs on the phone. */
 let usedOcr=false;
 async function ocr(canvases){
   await loadScript('lib/ocr/tesseract.min.js','Tesseract');
+  let awake;try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
   const url=p=>new URL(p,location.href).href;
   let page=0;
-  const worker=await Tesseract.createWorker(['kor','eng'],1,{workerPath:url('lib/ocr/worker.min.js'),corePath:url('lib/ocr/core'),langPath:url('lib/ocr/lang'),workerBlobURL:false,
+  const paths={workerPath:url('lib/ocr/worker.min.js'),corePath:url('lib/ocr/core'),workerBlobURL:false};
+  let reader;
+  const worker=await Tesseract.createWorker(['kor','eng'],1,{...paths,langPath:url('lib/ocr/lang'),
     logger:m=>{if(m.status==='recognizing text'){busy=t().ocr(page,canvases.length,Math.round(m.progress*100));const el=document.getElementById('busy');if(el)el.textContent=busy}}});
   try{
     let out='';
-    for(const make of canvases){page++;out+=(await worker.recognize(await make())).data.text+'\n'}
+    for(const make of canvases){
+      page++;const c=await make();
+      let data=(await worker.recognize(c)).data;
+      const hangul=(data.text.match(/[가-힣]/g)||[]).length, latin=(data.text.match(/[A-Za-z]/g)||[]).length;
+      if(page===1&&hangul){
+        // Korean on its own reads Korean far better, but only use it if there is hardly any English.
+        if(latin<hangul*.15){await worker.reinitialize('kor',1);data=(await worker.recognize(c)).data}
+        reader=await Tesseract.createWorker('kor',0,{...paths,langPath:url('lib/ocr/legacy'),cachePath:'legacy',legacyCore:true,legacyLang:true});
+        await reader.setParameters({tessedit_pageseg_mode:'7'});
+      }
+      out+=(reader?await fixNumbers(data,c,reader):data.text)+'\n';c.width=c.height=0; // free the memory, phones have little
+    }
     usedOcr=true;return out;
-  }finally{await worker.terminate()}
+  }finally{await worker.terminate();await reader?.terminate();awake?.release().catch(()=>{})}
 }
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:Math.round(w),height:Math.round(h)});
 const imageCanvas=f=>async()=>{
@@ -239,10 +274,10 @@ async function fileText(f){
     let out='';
     for(let i=1;i<=doc.numPages;i++)out+=Verses.pdfLines((await(await doc.getPage(i)).getTextContent()).items)+'\n';
     if(out.replace(/\s/g,'').length>=20*doc.numPages)return out;
-    if(doc.numPages>30)throw new Error('pages');
+    if(doc.numPages>400)throw new Error('pages');
     return ocr(Array.from({length:doc.numPages},(_,i)=>async()=>{
-      const page=await doc.getPage(i+1), vp=page.getViewport({scale:1}), view=page.getViewport({scale:Math.min(3,2200/Math.max(vp.width,vp.height))});
-      const c=canvas(view.width,view.height);await page.render({canvasContext:c.getContext('2d'),viewport:view}).promise;return c;
+      const page=await doc.getPage(i+1), vp=page.getViewport({scale:1}), view=page.getViewport({scale:Math.min(4.5,2200/Math.max(vp.width,vp.height))});
+      const c=canvas(view.width,view.height);await page.render({canvasContext:c.getContext('2d'),viewport:view}).promise;page.cleanup();return c;
     }));
   }
   if(/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/.test(name)||f.type.startsWith('image/'))return ocr([imageCanvas(f)]);
@@ -267,7 +302,7 @@ async function onFiles(files,pasted){
     if(!data.verses.length)note=t().nothing;
     else if(data.verses.length>MAX)note=t().tooMany;
     else draft=asDraft(data,files[0]?.name||t().pasted);
-  }catch(e){console.error(e);note=t().badFile}
+  }catch(e){console.error(e);note=`${t().badFile} [${VERSION}: ${e?.name||''} ${String(e?.message||e).slice(0,120)}]`}
   busy='';render();scrollTo(0,0);
 }
 function saveDraft(){
