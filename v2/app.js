@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='v2.8';
+const VERSION='v2.9';
 const DAY=864e5, GAPS=[0,1,2,4,8,16,32], MAX=500; // the ESV API allows storing 500 verses
 const PK='verse-v2', LK='verse-v2-lib', KK='verse-v2-esvkey';
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -297,6 +297,12 @@ const imageCanvas=f=>async()=>{
 };
 async function fileText(f){
   const name=f.name.toLowerCase(), buf=await f.arrayBuffer();
+  // RTF is recognised by its content: some are named .doc
+  const head=new Uint8Array(buf,0,Math.min(5,buf.byteLength));
+  if(String.fromCharCode(...head)==='{\\rtf'){
+    const b=new Uint8Array(buf);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));
+    return Verses.rtfText(s);
+  }
   if(name.endsWith('.pdf')){
     const pdfjs=await import('./lib/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.mjs';

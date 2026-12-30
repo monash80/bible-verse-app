@@ -74,7 +74,7 @@ BOOKS.forEach((b,i)=>[b.ko,b.sh,b.en,...b.alt,...b.more].forEach(n=>BY[key(n)]=i
 const NAMES=BOOKS.flatMap(b=>[b.ko,b.sh,b.en,...b.alt,...b.more]).sort((a,b)=>b.length-a.length)
   .map(n=>n.replace(/^([123]) /,'$1\\s*').replace(/ /g,'\\s+'));
 // group 1 book, 2 chapter, 3 verse, 4 last verse, 5 half-verse letter
-const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z])|[상하](?![가-힣]))?(?:\\s*절)?`;
+const REF=`(?<![A-Za-z가-힣])(${NAMES.join('|')})\\.?\\s*(\\d{1,3})\\s*(?::|장|편)\\s*(\\d{1,3})((?:,\\d{1,3}(?![\\d:장편월주A-Za-z가-힣])|\\s*(?:절\\s*)?(?:[-~–—]|절에서|,)\\s*\\d{1,3}(?![\\d:장편]|\\s*(?!절)[A-Za-z가-힣]))*)([ab](?![A-Za-z])|[상하](?![가-힣]))?(?:\\s*절)?`;
 // "16, 17" becomes "16-17"; "16, 18" stays a list.
 function verseList(first,rest){
   const out=[[+first,+first]];
@@ -102,6 +102,7 @@ function parse(raw,perWeek=2){
   // page numbers and running page headers
   const seen={};lines.forEach(l=>seen[l]=(seen[l]||0)+1);
   lines=lines.filter(l=>!/^-?\s*\d{1,4}\s*-?$/.test(l)&&!(l&&seen[l]>=3&&l.length<40&&!refs(l).length));
+  lines=titles(lines);
   const stem=l=>{const m=!refs(l).length&&l.match(/^(\D{2,30}?)\s*#?\d{1,3}$/);return m?m[1]:null};
   const stems={};lines.forEach(l=>{const s=stem(l);if(s)stems[s]=(stems[s]||0)+1});
   // A title is one that repeats, or one that carries on the numbering (141, 142, ...).
@@ -155,6 +156,8 @@ function parse(raw,perWeek=2){
   const labelled=headings||(!trailing&&lines.filter(l=>LABEL.test(l)).length>=3);
   lines.forEach((l,i)=>{
     if(l[0]==='\u0001'){flush();buf='';sec=l.slice(1);return}
+    if(l[0]==='\u0002'){ // a week found by titles()
+      flush();buf='';const [c,t]=l.slice(1).split('\u0002');week=weeks.length;weeks.push({c,t});courses[c]=c;return}
     const tag=!trailing&&l.match(LABEL);
     if(tag){
       const rest=l.slice(0,tag.index);if(cur&&rest)cur.text+=' '+rest;
@@ -194,6 +197,59 @@ function byLabel(all,labels){
   const weeks=keys.map(k=>({c:books.indexOf(Math.floor(k/100)),t:labels.get(verses.find(v=>key(v)===k).id)[2]}));
   verses.forEach(v=>{v.wk=keys.indexOf(key(v));delete v.sec});
   return {courses:books.map(b=>b+'권'),weeks,verses};
+}
+// Card files with titles: "A-1 title" above its verses, or "1. title 요 3:16" above the text.
+function titles(lines){
+  const coded=/^[A-Z]\s*-\s*\d{1,2}(?!\d)\s*([^\d\s][^:]{0,39})$/;
+  const named=new RegExp('^\\d{1,2}\\s*[.)]\\s*([^\\d\\s][^:]{0,29}?)\\s*('+REF+')$','i'), starts=new RegExp('^'+REF,'i');
+  const next=i=>lines.slice(i+1).find(x=>x)||'';
+  const isCoded=l=>coded.test(l)&&!refs(l).length, isNamed=(l,i)=>named.test(l)&&!starts.test(next(i));
+  const useCoded=lines.filter(isCoded).length>=4, useNamed=lines.filter(isNamed).length>=3;
+  if(!useCoded&&!useNamed)return lines;
+  const heading=(l,i)=>(useCoded&&isCoded(l))||(useNamed&&isNamed(l,i));
+  let course='', n=0;
+  return lines.flatMap((l,i)=>{
+    if(useCoded&&isCoded(l))return ['\u0002'+course+'\u0002'+l.match(coded)[1].trim()];
+    if(useNamed&&isNamed(l,i)){const m=l.match(named), head=n++%2?[]:['\u0002'+course+'\u0002'+course];return [...head,m[2]]}
+    // a short line right above a heading names the course
+    const j=lines.findIndex((x,k)=>k>i&&x);
+    if(l&&l.length<30&&!refs(l).length&&j>0&&heading(lines[j],j)){course=l.replace(/\s*\d{1,2}$/,'');n=0;return []}
+    return [l];
+  });
+}
+// Text of an RTF document (also files named .doc that are really RTF). s holds one character per byte.
+function rtfText(s){
+  const page=(s.match(/\\ansicpg(\d+)/)||[])[1];
+  const dec=new TextDecoder({949:'euc-kr',932:'shift_jis',936:'gbk',950:'big5',65001:'utf-8'}[page]||'windows-'+(page||1252));
+  const skip=/^(fonttbl|colortbl|stylesheet|info|pict|object|header[lrf]?|footer[lrf]?|footnote|listtable|listoverridetable|rsidtbl|generator|themedata|datastore|latentstyles|xmlnstbl|fldinst|nonshppict|shprslt|sp)$/;
+  const re=/\\'([0-9a-fA-F]{2})|\\([a-zA-Z]+)(-?\d+)? ?|\\([^a-zA-Z])|([{}])|[\r\n]+|([^\\{}\r\n]+)/g;
+  let out='', bytes=[], stack=[], st={off:false,uc:1}, eat=0, star=false, m;
+  const put=t=>{if(bytes.length){out+=dec.decode(new Uint8Array(bytes));bytes=[]}out+=t};
+  while((m=re.exec(s))){
+    const [,hex,word,num,sym,brace,text]=m;
+    if(brace){put('');if(brace==='{'){stack.push(st);st={...st}}else st=stack.pop()||st;eat=0;star=false;continue}
+    if(sym==='*'){star=true;continue}
+    if(word){
+      if(word==='bin'){re.lastIndex+=+num;continue}
+      if(skip.test(word)||(star&&!/^(shpinst|shppict)$/.test(word)))st.off=true;
+      star=false;
+      if(st.off)continue;
+      if(word==='uc')st.uc=+num;
+      else if(word==='u'){put(String.fromCharCode(+num&0xffff));eat=st.uc}
+      else if(/^(par|line|sect|page|row|cell|column)$/.test(word))put('\n');
+      else if(word==='tab')put(' ');
+      else{const c={emdash:'—',endash:'–',bullet:'•',lquote:'‘',rquote:'’',ldblquote:'“',rdblquote:'”'}[word];if(c)put(c)}
+      continue;
+    }
+    if(st.off)continue;
+    if(hex){if(eat)eat--;else bytes.push(parseInt(hex,16))}
+    else if(sym){if(eat)eat--;else if('\\{}'.includes(sym))put(sym);else if(sym==='~')put(' ');else if(sym==='_')put('-');else if(sym==='\r'||sym==='\n')put('\n')}
+    else if(text){const t=text.slice(eat);eat=Math.max(0,eat-text.length);
+      // bytes written without escapes belong to the same code page
+      for(const ch of t){const c=ch.charCodeAt(0);if(c>127||bytes.length&&bytes[bytes.length-1]>127)bytes.push(c);else put(ch)}}
+  }
+  put('');
+  return out;
 }
 // Use the file's week headings if it has them, otherwise N verses a week.
 function group(verses,weeks,courses,perWeek){
@@ -253,6 +309,6 @@ function columns(rows){
   const prose=([a,b])=>{const len=rows.map(r=>r.parts.filter(p=>p.x>=a&&p.x<b).map(p=>p.s).join('').trim().length).filter(n=>n).sort((x,y)=>x-y);return len.length>=5&&len[Math.floor(len.length*.75)]>=11}; // mostly sentences, not cells
   return cols.every(prose)?cols:null;
 }
-const api={BOOKS,parse,oneRef,pdfLines};
+const api={rtfText,BOOKS,parse,oneRef,pdfLines};
 if(typeof module!=='undefined')module.exports=api;else root.Verses=api;
 })(this);
